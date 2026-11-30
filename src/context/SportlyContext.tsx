@@ -369,6 +369,11 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
   const broadcastRef = useRef<BroadcastChannel | null>(null);
   const stateRef = useRef<SportlyPersistedState>(state);
   stateRef.current = state;
+  const cloudAuthUserIdRef = useRef<string | null>(cloudAuthUserId);
+  cloudAuthUserIdRef.current = cloudAuthUserId;
+  const mutationEpochRef = useRef<number>(0);
+  const realtimePullTimerRef = useRef<number | null>(null);
+  const pendingJoinMatchIdRef = useRef<string | null>(null);
 
   const supabaseCfg = useMemo(
     () => resolveSupabaseConfig(),
@@ -376,11 +381,16 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
   );
   const supabase = useMemo(() => getSupabaseClient(), [supabaseConnVersion]);
   const isSupabaseCloudActive = Boolean(supabase);
+  const isCloudGuest = isSupabaseCloudActive && !cloudAuthUserId;
+  const activeUserId = isSupabaseCloudActive
+    ? cloudAuthUserId ?? '__guest__'
+    : state.currentUserId;
 
-  // Reload per-user notifications whenever currentUserId switches
+  // Reload per-user notifications whenever activeUserId switches
   useEffect(() => {
-    setNotifications(loadNotificationsForUser(state.currentUserId));
-  }, [state.currentUserId]);
+    if (activeUserId === '__guest__') return;
+    setNotifications(loadNotificationsForUser(activeUserId));
+  }, [activeUserId]);
 
   // Persist shared state to localStorage (preserving per-tab session user)
   useEffect(() => {
@@ -421,7 +431,9 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
       };
       setNotifications((prev) => {
         const next = [notif, ...prev].slice(0, 35);
-        saveNotificationsForUser(stateRef.current.currentUserId, next);
+        const notifUid =
+          cloudAuthUserIdRef.current ?? stateRef.current.currentUserId;
+        saveNotificationsForUser(notifUid, next);
         return next;
       });
     },
@@ -431,7 +443,9 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
   const markAllNotificationsRead = useCallback(() => {
     setNotifications((prev) => {
       const next = prev.map((n) => ({ ...n, read: true }));
-      saveNotificationsForUser(stateRef.current.currentUserId, next);
+      const notifUid =
+        cloudAuthUserIdRef.current ?? stateRef.current.currentUserId;
+      saveNotificationsForUser(notifUid, next);
       return next;
     });
   }, []);
@@ -439,7 +453,9 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
   const markNotificationRead = useCallback((id: string) => {
     setNotifications((prev) => {
       const next = prev.map((n) => (n.id === id ? { ...n, read: true } : n));
-      saveNotificationsForUser(stateRef.current.currentUserId, next);
+      const notifUid =
+        cloudAuthUserIdRef.current ?? stateRef.current.currentUserId;
+      saveNotificationsForUser(notifUid, next);
       return next;
     });
   }, []);
@@ -452,8 +468,9 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   }, []);
 
-  // Cross-tab instant synchronization via BroadcastChannel + storage listener
+  // Cross-tab instant synchronization via BroadcastChannel + storage listener (offline/local mode only)
   useEffect(() => {
+    if (isSupabaseCloudActive) return;
     if (typeof BroadcastChannel === 'undefined') return;
     const channel = new BroadcastChannel(REALTIME_CHANNEL_NAME);
     broadcastRef.current = channel;
@@ -532,18 +549,19 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
       channel.close();
       broadcastRef.current = null;
     };
-  }, [pushNotification]);
+  }, [pushNotification, isSupabaseCloudActive]);
 
   // Supabase Cloud Real-Time Sync & Auth Listener (active automatically when configured)
   const pullSupabaseSnapshot = useCallback(async () => {
     if (!supabase) return;
+    const epochAtStart = mutationEpochRef.current;
     try {
       const [
         { data: profRows },
         { data: venueRows },
         { data: reportRows },
-        { data: matchRows },
-        { data: partRows },
+        { data: matchRows, error: matchErr },
+        { data: partRows, error: partErr },
         { data: equipRows },
         { data: msgRows },
       ] = await Promise.all([
@@ -567,6 +585,14 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
           .select('*')
           .order('created_at', { ascending: true }),
       ]);
+
+      // Discard stale snapshot if a local mutation began after this fetch started
+      if (epochAtStart !== mutationEpochRef.current) {
+        return;
+      }
+      if (matchErr || partErr) {
+        return;
+      }
 
       setState((prev) => {
         const mergedUsers: Record<string, PlayerProfile> = { ...prev.users };
@@ -697,6 +723,10 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
 
           nextMatches = matchRows.map((m) => {
             const mid = String(m.id);
+            const hostIdStr = String(m.host_id);
+            const rawParticipants = partsByMatch[mid]
+              ? Array.from(new Set(partsByMatch[mid]))
+              : [hostIdStr];
             return {
               id: mid,
               sport: m.sport as SportCategory,
@@ -713,10 +743,8 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
               dateISO: String(m.date_iso),
               time: String(m.time),
               totalSpots: Number(m.total_spots) || 10,
-              hostId: String(m.host_id),
-              playerIds: partsByMatch[mid]?.length
-                ? partsByMatch[mid]
-                : [String(m.host_id)],
+              hostId: hostIdStr,
+              playerIds: rawParticipants,
               paidPlayerIds: paidByMatch[mid] || [],
               guestFriendsCount: Number(m.guest_friends_count) || 0,
               hostNote: String(m.host_note || ''),
@@ -831,41 +859,55 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
       }
     );
 
+    const scheduleRealtimePull = () => {
+      if (realtimePullTimerRef.current !== null) {
+        window.clearTimeout(realtimePullTimerRef.current);
+      }
+      realtimePullTimerRef.current = window.setTimeout(() => {
+        realtimePullTimerRef.current = null;
+        void pullSupabaseSnapshot();
+      }, 150);
+    };
+
     const realtimeChannel = supabase
       .channel('sportlytm-live-db')
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'matches' },
-        () => void pullSupabaseSnapshot()
+        scheduleRealtimePull
       )
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'match_participants' },
-        () => void pullSupabaseSnapshot()
+        scheduleRealtimePull
       )
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'match_messages' },
-        () => void pullSupabaseSnapshot()
+        scheduleRealtimePull
       )
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'custom_venues' },
-        () => void pullSupabaseSnapshot()
+        scheduleRealtimePull
       )
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'venue_reports' },
-        () => void pullSupabaseSnapshot()
+        scheduleRealtimePull
       )
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'match_equipment' },
-        () => void pullSupabaseSnapshot()
+        scheduleRealtimePull
       )
       .subscribe();
 
     return () => {
+      if (realtimePullTimerRef.current !== null) {
+        window.clearTimeout(realtimePullTimerRef.current);
+        realtimePullTimerRef.current = null;
+      }
       authSub.subscription.unsubscribe();
       void supabase.removeChannel(realtimeChannel);
     };
@@ -883,6 +925,7 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
   );
 
   const closeAuthModal = useCallback(() => {
+    pendingJoinMatchIdRef.current = null;
     try {
       window.sessionStorage.setItem(WELCOME_DISMISSED_SESSION_KEY, '1');
     } catch {
@@ -890,6 +933,61 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
     }
     setAuthModalOpen(false);
   }, []);
+
+  const completePendingJoinIfAny = useCallback(
+    async (authenticatedUid: string) => {
+      const pendingMatchId = pendingJoinMatchIdRef.current;
+      if (!pendingMatchId || !supabase) return;
+      pendingJoinMatchIdRef.current = null;
+
+      const target = stateRef.current.matches.find(
+        (m) => m.id === pendingMatchId
+      );
+      if (!target) return;
+      if (target.playerIds.includes(authenticatedUid)) return;
+      const currentCount = target.playerIds.length + target.guestFriendsCount;
+      if (currentCount >= target.totalSpots) return;
+
+      mutationEpochRef.current += 1;
+      setState((prev) => ({
+        ...prev,
+        matches: prev.matches.map((m) =>
+          m.id === pendingMatchId && !m.playerIds.includes(authenticatedUid)
+            ? { ...m, playerIds: [...m.playerIds, authenticatedUid] }
+            : m
+        ),
+      }));
+
+      const { error } = await supabase
+        .from('match_participants')
+        .upsert(
+          {
+            match_id: pendingMatchId,
+            user_id: authenticatedUid,
+            has_paid: false,
+          },
+          { onConflict: 'match_id,user_id' }
+        );
+
+      if (error) {
+        await pullSupabaseSnapshot();
+        addToast(
+          'Cont activat — apasă încă o dată „Alătură-te”',
+          error.message,
+          'warning'
+        );
+        return;
+      }
+
+      await pullSupabaseSnapshot();
+      addToast(
+        `Înscris automat la „${target.title}” ✓`,
+        `Locul tău la ${target.venueName} (${target.time}) a fost salvat!`,
+        'success'
+      );
+    },
+    [supabase, pullSupabaseSnapshot, addToast]
+  );
 
   const switchLocalUser = useCallback(
     (userId: string) => {
@@ -957,8 +1055,39 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
         }
 
         if (data.user && activeSession) {
+          const uid = data.user.id;
+          cloudAuthUserIdRef.current = uid;
+          setCloudAuthUserId(uid);
+
+          const registeredProfile: PlayerProfile = {
+            id: uid,
+            email: cleanEmail,
+            name: cleanName,
+            age: input.age,
+            neighborhood: input.neighborhood,
+            avatarColor: input.avatarColor,
+            bio: `Jucător din ${input.neighborhood}, pasionat de ${input.favoriteSport} și mișcare în Timișoara!`,
+            preferredSports: [
+              { sport: input.favoriteSport, level: 'Intermediar' },
+            ],
+            availability: 'Luni – Vineri după 18:30 & Weekend',
+            vibeTag: 'Fair-play & energie bună',
+            matchesPlayedBase: 1,
+            favoriteSport: input.favoriteSport,
+          };
+
+          mutationEpochRef.current += 1;
+          setState((prev) => ({
+            ...prev,
+            currentUserId: uid,
+            users: {
+              ...prev.users,
+              [uid]: registeredProfile,
+            },
+          }));
+
           await supabase.from('profiles').upsert({
-            id: data.user.id,
+            id: uid,
             email: cleanEmail,
             name: cleanName,
             age: input.age,
@@ -969,6 +1098,9 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
               { sport: input.favoriteSport, level: 'Intermediar' },
             ],
           });
+
+          await completePendingJoinIfAny(uid);
+          await pullSupabaseSnapshot();
         }
 
         addToast(
@@ -976,7 +1108,7 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
             ? `Bun venit pe teren, ${cleanName}! ✓`
             : 'Cont creat! Te poți autentifica acum.',
           activeSession
-            ? 'Ești conectat live în Supabase Cloud.'
+            ? 'Ești conectat live pe SportlyTM.'
             : 'Intră în cont cu emailul și parola aleasă.',
           'success'
         );
@@ -1041,7 +1173,13 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
       );
       return true;
     },
-    [supabase, addToast, emitBroadcastEvent]
+    [
+      supabase,
+      addToast,
+      emitBroadcastEvent,
+      completePendingJoinIfAny,
+      pullSupabaseSnapshot,
+    ]
   );
 
   const signInAccount = useCallback(
@@ -1049,7 +1187,7 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
       const cleanEmail = email.trim().toLowerCase();
 
       if (supabase && password) {
-        const { error } = await supabase.auth.signInWithPassword({
+        const { data, error } = await supabase.auth.signInWithPassword({
           email: cleanEmail,
           password,
         });
@@ -1064,7 +1202,18 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
           addToast('Autentificare eșuată', roMsg, 'warning');
           return false;
         }
-        addToast('Autentificat cu succes în Supabase Cloud! ✓', undefined, 'success');
+        const uid = data.session?.user?.id ?? data.user?.id ?? null;
+        if (uid) {
+          cloudAuthUserIdRef.current = uid;
+          setCloudAuthUserId(uid);
+          setState((prev) => ({
+            ...prev,
+            currentUserId: uid,
+          }));
+          await completePendingJoinIfAny(uid);
+          await pullSupabaseSnapshot();
+        }
+        addToast('Autentificat cu succes! ✓', undefined, 'success');
         return true;
       }
 
@@ -1086,7 +1235,13 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
       switchLocalUser(matchedUser.id);
       return true;
     },
-    [supabase, addToast, switchLocalUser]
+    [
+      supabase,
+      addToast,
+      switchLocalUser,
+      completePendingJoinIfAny,
+      pullSupabaseSnapshot,
+    ]
   );
 
   const sendMagicLinkEmail = useCallback(
@@ -1239,7 +1394,7 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
   // Geolocation
   const requestUserLocation = useCallback(() => {
     const profileNeighborhood =
-      state.users[state.currentUserId]?.neighborhood || 'Complex Studențesc';
+      state.users[activeUserId]?.neighborhood || 'Complex Studențesc';
     const fallbackCoords =
       NEIGHBORHOOD_COORDS[profileNeighborhood] ?? TIMISOARA_CITY_CENTER;
 
@@ -1303,7 +1458,7 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
         maximumAge: 60000,
       }
     );
-  }, [state.users, state.currentUserId, addToast]);
+  }, [state.users, activeUserId, addToast]);
 
   const clearUserLocation = useCallback(() => {
     setUserLocation(null);
@@ -1427,6 +1582,7 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
         )}).`,
       };
 
+      mutationEpochRef.current += 1;
       setState((prev) => {
         const updatedVenues = [newVenue, ...prev.venues];
         saveAllVenuesToStorage(updatedVenues);
@@ -1439,7 +1595,7 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
       if (supabase) {
         void supabase.from('custom_venues').insert({
           id: newVenue.id,
-          created_by: state.currentUserId,
+          created_by: activeUserId,
           name: newVenue.name,
           neighborhood: newVenue.neighborhood,
           address: newVenue.address,
@@ -1455,8 +1611,8 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
 
       emitBroadcastEvent({
         senderTabId: TAB_INSTANCE_ID,
-        actorId: state.currentUserId,
-        actorName: state.users[state.currentUserId]?.name || 'Jucător',
+        actorId: activeUserId,
+        actorName: state.users[activeUserId]?.name || 'Jucător',
         eventType: 'add_venue',
       });
 
@@ -1471,7 +1627,7 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
     [
       requireCloudAuthIfActive,
       supabase,
-      state.currentUserId,
+      activeUserId,
       state.users,
       addToast,
       emitBroadcastEvent,
@@ -1528,109 +1684,172 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const toggleJoinMatch = useCallback(
     (matchId: string) => {
-      if (!requireCloudAuthIfActive('a te înscrie live la meci')) return;
-      const target = state.matches.find((m) => m.id === matchId);
-      if (!target) return;
+      void (async () => {
+        let resolvedUid = activeUserId;
 
-      const userId = state.currentUserId;
-      const actorName = state.users[userId]?.name || 'Un jucător';
-      const isAlreadyJoined = target.playerIds.includes(userId);
-      const currentCount = target.playerIds.length + target.guestFriendsCount;
-
-      if (!isAlreadyJoined && currentCount >= target.totalSpots) {
-        addToast(
-          'Meciul este deja complet',
-          'Toate locurile au fost ocupate între timp.',
-          'warning'
-        );
-        return;
-      }
-
-      const nextSpotsLeft = isAlreadyJoined
-        ? Math.max(0, target.totalSpots - (currentCount - 1))
-        : Math.max(0, target.totalSpots - (currentCount + 1));
-
-      setState((prev) => ({
-        ...prev,
-        matches: prev.matches.map((m) => {
-          if (m.id !== matchId) return m;
-          const currentlyIn = m.playerIds.includes(prev.currentUserId);
-          return {
-            ...m,
-            playerIds: currentlyIn
-              ? m.playerIds.filter((id) => id !== prev.currentUserId)
-              : [...m.playerIds, prev.currentUserId],
-            paidPlayerIds: currentlyIn
-              ? (m.paidPlayerIds ?? []).filter((id) => id !== prev.currentUserId)
-              : m.paidPlayerIds,
-            equipment: currentlyIn
-              ? (m.equipment ?? []).map((eq) =>
-                  eq.claimedByUserId === prev.currentUserId
-                    ? { ...eq, claimedByUserId: undefined, claimedByName: undefined }
-                    : eq
-                )
-              : m.equipment,
-          };
-        }),
-      }));
-
-      if (supabase) {
-        if (isAlreadyJoined) {
-          void supabase
-            .from('match_participants')
-            .delete()
-            .match({ match_id: matchId, user_id: userId });
-          void supabase
-            .from('match_equipment')
-            .update({ claimed_by_user_id: null, claimed_by_name: null })
-            .match({ match_id: matchId, claimed_by_user_id: userId });
-        } else {
-          void supabase
-            .from('match_participants')
-            .upsert({ match_id: matchId, user_id: userId, has_paid: false });
+        if (supabase) {
+          let cloudUid = cloudAuthUserIdRef.current;
+          if (!cloudUid) {
+            const { data } = await supabase.auth.getSession();
+            cloudUid = data.session?.user?.id ?? null;
+            if (cloudUid) {
+              cloudAuthUserIdRef.current = cloudUid;
+              setCloudAuthUserId(cloudUid);
+            }
+          }
+          if (!cloudUid) {
+            pendingJoinMatchIdRef.current = matchId;
+            setAuthModalInitialTab('register');
+            setAuthModalOpen(true);
+            addToast(
+              'Creează-ți contul în 20 de secunde! ⚽',
+              'După ce intri sau îți creezi contul, te înscriem automat la acest meci.',
+              'info'
+            );
+            return;
+          }
+          resolvedUid = cloudUid;
         }
-      }
 
-      emitBroadcastEvent({
-        senderTabId: TAB_INSTANCE_ID,
-        actorId: userId,
-        actorName,
-        eventType: isAlreadyJoined ? 'leave' : 'join',
-        matchId,
-        matchTitle: target.title,
-        spotsLeftAfter: nextSpotsLeft,
-      });
+        const latestMatches = stateRef.current.matches;
+        const target = latestMatches.find((m) => m.id === matchId);
+        if (!target) return;
 
-      if (isAlreadyJoined) {
-        addToast(
-          'Te-ai retras din meci',
-          `Locul tău la „${target.title}” a fost eliberat.`,
-          'info'
-        );
-      } else {
-        pushNotification({
-          title: `Înscris la „${target.title}” ✓`,
-          body: `${formatMatchDateTime(
-            target.dateISO,
-            target.time,
-            target.displayDayHint
-          )} la ${target.venueName}. Poți adăuga acum meciul în Google Calendar sau .ics!`,
-          matchId: target.id,
-          kind: nextSpotsLeft === 0 ? 'full' : 'calendar',
+        const actorName =
+          stateRef.current.users[resolvedUid]?.name || 'Un jucător';
+        const isAlreadyJoined = target.playerIds.includes(resolvedUid);
+        const currentCount = target.playerIds.length + target.guestFriendsCount;
+
+        if (!isAlreadyJoined && currentCount >= target.totalSpots) {
+          addToast(
+            'Meciul este deja complet',
+            'Toate locurile au fost ocupate între timp.',
+            'warning'
+          );
+          return;
+        }
+
+        const nextSpotsLeft = isAlreadyJoined
+          ? Math.max(0, target.totalSpots - (currentCount - 1))
+          : Math.max(0, target.totalSpots - (currentCount + 1));
+
+        mutationEpochRef.current += 1;
+
+        setState((prev) => ({
+          ...prev,
+          currentUserId: resolvedUid,
+          matches: prev.matches.map((m) => {
+            if (m.id !== matchId) return m;
+            return {
+              ...m,
+              playerIds: isAlreadyJoined
+                ? m.playerIds.filter((id) => id !== resolvedUid)
+                : Array.from(new Set([...m.playerIds, resolvedUid])),
+              paidPlayerIds: isAlreadyJoined
+                ? (m.paidPlayerIds ?? []).filter((id) => id !== resolvedUid)
+                : m.paidPlayerIds,
+              equipment: isAlreadyJoined
+                ? (m.equipment ?? []).map((eq) =>
+                    eq.claimedByUserId === resolvedUid
+                      ? {
+                          ...eq,
+                          claimedByUserId: undefined,
+                          claimedByName: undefined,
+                        }
+                      : eq
+                  )
+                : m.equipment,
+            };
+          }),
+        }));
+
+        if (supabase) {
+          let dbError: { message: string } | null = null;
+
+          const runDbWrite = async () => {
+            if (isAlreadyJoined) {
+              const res = await supabase
+                .from('match_participants')
+                .delete()
+                .match({ match_id: matchId, user_id: resolvedUid });
+              await supabase
+                .from('match_equipment')
+                .update({ claimed_by_user_id: null, claimed_by_name: null })
+                .match({ match_id: matchId, claimed_by_user_id: resolvedUid });
+              return res.error;
+            }
+            const res = await supabase.from('match_participants').upsert(
+              {
+                match_id: matchId,
+                user_id: resolvedUid,
+                has_paid: false,
+              },
+              { onConflict: 'match_id,user_id' }
+            );
+            return res.error;
+          };
+
+          dbError = await runDbWrite();
+          if (dbError) {
+            const refreshed = await supabase.auth.refreshSession();
+            if (refreshed.data.session?.user?.id === resolvedUid) {
+              dbError = await runDbWrite();
+            }
+          }
+
+          if (dbError) {
+            await pullSupabaseSnapshot();
+            addToast(
+              'Nu s-a putut salva modificarea în Cloud',
+              dbError.message ||
+                'Verifică conexiunea la internet și încearcă din nou.',
+              'warning'
+            );
+            return;
+          }
+
+          await pullSupabaseSnapshot();
+        }
+
+        emitBroadcastEvent({
+          senderTabId: TAB_INSTANCE_ID,
+          actorId: resolvedUid,
+          actorName,
+          eventType: isAlreadyJoined ? 'leave' : 'join',
+          matchId,
+          matchTitle: target.title,
+          spotsLeftAfter: nextSpotsLeft,
         });
-        addToast(
-          'Înscris cu succes! Adaugă meciul în Calendar ✓',
-          `Ești pe listă la ${target.venueName} (${target.time}).`,
-          'success'
-        );
-      }
+
+        if (isAlreadyJoined) {
+          addToast(
+            'Te-ai retras din meci',
+            `Locul tău la „${target.title}” a fost eliberat.`,
+            'info'
+          );
+        } else {
+          pushNotification({
+            title: `Înscris la „${target.title}” ✓`,
+            body: `${formatMatchDateTime(
+              target.dateISO,
+              target.time,
+              target.displayDayHint
+            )} la ${target.venueName}. Poți adăuga acum meciul în Google Calendar sau .ics!`,
+            matchId: target.id,
+            kind: nextSpotsLeft === 0 ? 'full' : 'calendar',
+          });
+          addToast(
+            'Înscris cu succes! Adaugă meciul în Calendar ✓',
+            `Ești pe listă la ${target.venueName} (${target.time}).`,
+            'success'
+          );
+        }
+      })();
     },
     [
-      requireCloudAuthIfActive,
-      state.matches,
-      state.currentUserId,
-      state.users,
+      activeUserId,
       supabase,
+      pullSupabaseSnapshot,
       addToast,
       pushNotification,
       emitBroadcastEvent,
@@ -1693,7 +1912,7 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
       const cleanRevolut = input.isFree
         ? undefined
         : normalizeRevolutTag(
-            input.revolutTag ?? state.users[state.currentUserId]?.revolutTag
+            input.revolutTag ?? state.users[activeUserId]?.revolutTag
           ) || undefined;
       const nowTs = Date.now();
       const initialEquip: EquipmentItem[] = (input.equipmentLabels || [])
@@ -1722,9 +1941,9 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
         dateISO: input.dateISO,
         time: input.time,
         totalSpots: input.totalSpots,
-        hostId: state.currentUserId,
-        playerIds: [state.currentUserId],
-        paidPlayerIds: input.isFree ? [] : [state.currentUserId],
+        hostId: activeUserId,
+        playerIds: [activeUserId],
+        paidPlayerIds: input.isFree ? [] : [activeUserId],
         guestFriendsCount: guestCount,
         hostNote:
           input.hostNote.trim() ||
@@ -1734,6 +1953,7 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
         createdAt: nowTs,
       };
 
+      mutationEpochRef.current += 1;
       setState((prev) => ({
         ...prev,
         venues: newlyCreatedVenue
@@ -1744,6 +1964,22 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
 
       if (supabase) {
         void (async () => {
+          if (newlyCreatedVenue) {
+            await supabase.from('custom_venues').insert({
+              id: newlyCreatedVenue.id,
+              created_by: activeUserId,
+              name: newlyCreatedVenue.name,
+              neighborhood: newlyCreatedVenue.neighborhood,
+              address: newlyCreatedVenue.address,
+              lat: newlyCreatedVenue.lat,
+              lng: newlyCreatedVenue.lng,
+              is_free: newlyCreatedVenue.isFree,
+              hourly_rate: newlyCreatedVenue.hourlyRate,
+              sports: newlyCreatedVenue.sports,
+              surface: newlyCreatedVenue.surface,
+              has_lighting: newlyCreatedVenue.hasLighting,
+            });
+          }
           await supabase.from('matches').insert({
             id: newMatch.id,
             sport: newMatch.sport,
@@ -1765,11 +2001,14 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
             host_note: newMatch.hostNote,
             created_at: newMatch.createdAt,
           });
-          await supabase.from('match_participants').insert({
-            match_id: newMatch.id,
-            user_id: state.currentUserId,
-            has_paid: !newMatch.isFree,
-          });
+          await supabase.from('match_participants').upsert(
+            {
+              match_id: newMatch.id,
+              user_id: activeUserId,
+              has_paid: !newMatch.isFree,
+            },
+            { onConflict: 'match_id,user_id' }
+          );
           if (initialEquip.length > 0) {
             await supabase.from('match_equipment').insert(
               initialEquip.map((eq) => ({
@@ -1780,13 +2019,14 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
               }))
             );
           }
+          await pullSupabaseSnapshot();
         })();
       }
 
       emitBroadcastEvent({
         senderTabId: TAB_INSTANCE_ID,
-        actorId: state.currentUserId,
-        actorName: state.users[state.currentUserId]?.name || 'Organizator',
+        actorId: activeUserId,
+        actorName: state.users[activeUserId]?.name || 'Organizator',
         eventType: 'create_match',
         matchId: newMatch.id,
         matchTitle: newMatch.title,
@@ -1806,9 +2046,10 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
     [
       requireCloudAuthIfActive,
       state.venues,
-      state.currentUserId,
+      activeUserId,
       state.users,
       supabase,
+      pullSupabaseSnapshot,
       addToast,
       emitBroadcastEvent,
     ]
@@ -1820,6 +2061,7 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
         ? undefined
         : normalizeRevolutTag(updates.revolutTag) || undefined;
 
+      mutationEpochRef.current += 1;
       setState((prev) => ({
         ...prev,
         matches: prev.matches.map((m) => {
@@ -1848,27 +2090,30 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
       }));
 
       if (supabase) {
-        void supabase
-          .from('matches')
-          .update({
-            title: updates.title.trim(),
-            skill_level: updates.skillLevel,
-            date_iso: updates.dateISO,
-            time: updates.time,
-            total_spots: updates.totalSpots,
-            guest_friends_count: updates.guestFriendsCount,
-            is_free: updates.isFree,
-            total_cost: updates.isFree ? 0 : updates.totalCost,
-            revolut_tag: cleanRevolut || null,
-            host_note: updates.hostNote.trim(),
-          })
-          .eq('id', matchId);
+        void (async () => {
+          await supabase
+            .from('matches')
+            .update({
+              title: updates.title.trim(),
+              skill_level: updates.skillLevel,
+              date_iso: updates.dateISO,
+              time: updates.time,
+              total_spots: updates.totalSpots,
+              guest_friends_count: updates.guestFriendsCount,
+              is_free: updates.isFree,
+              total_cost: updates.isFree ? 0 : updates.totalCost,
+              revolut_tag: cleanRevolut || null,
+              host_note: updates.hostNote.trim(),
+            })
+            .eq('id', matchId);
+          await pullSupabaseSnapshot();
+        })();
       }
 
       emitBroadcastEvent({
         senderTabId: TAB_INSTANCE_ID,
-        actorId: state.currentUserId,
-        actorName: state.users[state.currentUserId]?.name || 'Organizator',
+        actorId: activeUserId,
+        actorName: state.users[activeUserId]?.name || 'Organizator',
         eventType: 'update_match',
         matchId,
       });
@@ -1879,25 +2124,36 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
         'success'
       );
     },
-    [supabase, state.currentUserId, state.users, addToast, emitBroadcastEvent]
+    [
+      supabase,
+      activeUserId,
+      state.users,
+      pullSupabaseSnapshot,
+      addToast,
+      emitBroadcastEvent,
+    ]
   );
 
   const deleteMatch = useCallback(
     (matchId: string) => {
       const target = state.matches.find((m) => m.id === matchId);
+      mutationEpochRef.current += 1;
       setState((prev) => ({
         ...prev,
         matches: prev.matches.filter((m) => m.id !== matchId),
       }));
 
       if (supabase) {
-        void supabase.from('matches').delete().eq('id', matchId);
+        void (async () => {
+          await supabase.from('matches').delete().eq('id', matchId);
+          await pullSupabaseSnapshot();
+        })();
       }
 
       emitBroadcastEvent({
         senderTabId: TAB_INSTANCE_ID,
-        actorId: state.currentUserId,
-        actorName: state.users[state.currentUserId]?.name || 'Organizator',
+        actorId: activeUserId,
+        actorName: state.users[activeUserId]?.name || 'Organizator',
         eventType: 'delete_match',
         matchId,
         matchTitle: target?.title,
@@ -1917,10 +2173,11 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
     },
     [
       state.matches,
-      state.currentUserId,
+      activeUserId,
       state.users,
       selectedMatchId,
       supabase,
+      pullSupabaseSnapshot,
       addToast,
       emitBroadcastEvent,
     ]
@@ -1934,13 +2191,14 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
 
       const newMessage: MatchMessage = {
         id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        senderId: state.currentUserId,
+        senderId: activeUserId,
         text: clean,
         createdAt: Date.now(),
       };
 
       const target = state.matches.find((m) => m.id === matchId);
 
+      mutationEpochRef.current += 1;
       setState((prev) => ({
         ...prev,
         matches: prev.matches.map((m) => {
@@ -1953,19 +2211,22 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
       }));
 
       if (supabase) {
-        void supabase.from('match_messages').insert({
-          id: newMessage.id,
-          match_id: matchId,
-          sender_id: newMessage.senderId,
-          text: newMessage.text,
-          created_at: newMessage.createdAt,
-        });
+        void (async () => {
+          await supabase.from('match_messages').insert({
+            id: newMessage.id,
+            match_id: matchId,
+            sender_id: newMessage.senderId,
+            text: newMessage.text,
+            created_at: newMessage.createdAt,
+          });
+          await pullSupabaseSnapshot();
+        })();
       }
 
       emitBroadcastEvent({
         senderTabId: TAB_INSTANCE_ID,
-        actorId: state.currentUserId,
-        actorName: state.users[state.currentUserId]?.name || 'Jucător',
+        actorId: activeUserId,
+        actorName: state.users[activeUserId]?.name || 'Jucător',
         eventType: 'chat',
         matchId,
         matchTitle: target?.title,
@@ -1974,10 +2235,11 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
     },
     [
       requireCloudAuthIfActive,
-      state.currentUserId,
+      activeUserId,
       state.matches,
       state.users,
       supabase,
+      pullSupabaseSnapshot,
       emitBroadcastEvent,
     ]
   );
@@ -2040,11 +2302,13 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const updateCurrentUserProfile = useCallback(
     (updates: Partial<PlayerProfile>) => {
-      const uid = state.currentUserId;
+      if (!requireCloudAuthIfActive('a edita profilul')) return;
+      const uid = activeUserId;
       const current = state.users[uid];
       if (!current) return;
       const nextProfile: PlayerProfile = { ...current, ...updates };
 
+      mutationEpochRef.current += 1;
       setState((prev) => ({
         ...prev,
         users: {
@@ -2054,21 +2318,24 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
       }));
 
       if (supabase) {
-        void supabase.from('profiles').upsert({
-          id: uid,
-          email: nextProfile.email || null,
-          revolut_tag: normalizeRevolutTag(nextProfile.revolutTag) || null,
-          name: nextProfile.name,
-          age: nextProfile.age,
-          neighborhood: nextProfile.neighborhood,
-          avatar_color: nextProfile.avatarColor,
-          bio: nextProfile.bio,
-          preferred_sports: nextProfile.preferredSports,
-          availability: nextProfile.availability,
-          vibe_tag: nextProfile.vibeTag,
-          matches_played_base: nextProfile.matchesPlayedBase,
-          favorite_sport: nextProfile.favoriteSport,
-        });
+        void (async () => {
+          await supabase.from('profiles').upsert({
+            id: uid,
+            email: nextProfile.email || null,
+            revolut_tag: normalizeRevolutTag(nextProfile.revolutTag) || null,
+            name: nextProfile.name,
+            age: nextProfile.age,
+            neighborhood: nextProfile.neighborhood,
+            avatar_color: nextProfile.avatarColor,
+            bio: nextProfile.bio,
+            preferred_sports: nextProfile.preferredSports,
+            availability: nextProfile.availability,
+            vibe_tag: nextProfile.vibeTag,
+            matches_played_base: nextProfile.matchesPlayedBase,
+            favorite_sport: nextProfile.favoriteSport,
+          });
+          await pullSupabaseSnapshot();
+        })();
       }
 
       emitBroadcastEvent({
@@ -2084,7 +2351,15 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
         'success'
       );
     },
-    [state.currentUserId, state.users, supabase, addToast, emitBroadcastEvent]
+    [
+      requireCloudAuthIfActive,
+      activeUserId,
+      state.users,
+      supabase,
+      pullSupabaseSnapshot,
+      addToast,
+      emitBroadcastEvent,
+    ]
   );
 
   const resetDemoData = useCallback(() => {
@@ -2131,7 +2406,7 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
         return;
       }
 
-      const uid = state.currentUserId;
+      const uid = activeUserId;
       const authorName = state.users[uid]?.name || 'Jucător Timișoara';
       const newReport: VenueStatusReport = {
         id: `vrep-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -2144,6 +2419,7 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
         createdAt: Date.now(),
       };
 
+      mutationEpochRef.current += 1;
       setState((prev) => ({
         ...prev,
         venueReports: [
@@ -2153,16 +2429,19 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
       }));
 
       if (supabase) {
-        void supabase.from('venue_reports').insert({
-          id: newReport.id,
-          venue_id: newReport.venueId,
-          user_id: newReport.userId,
-          author_name: newReport.authorName,
-          status_tags: newReport.statusTags,
-          crowd_level: newReport.crowdLevel,
-          note: newReport.note,
-          created_at: newReport.createdAt,
-        });
+        void (async () => {
+          await supabase.from('venue_reports').insert({
+            id: newReport.id,
+            venue_id: newReport.venueId,
+            user_id: newReport.userId,
+            author_name: newReport.authorName,
+            status_tags: newReport.statusTags,
+            crowd_level: newReport.crowdLevel,
+            note: newReport.note,
+            created_at: newReport.createdAt,
+          });
+          await pullSupabaseSnapshot();
+        })();
       }
 
       emitBroadcastEvent({
@@ -2180,9 +2459,10 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
     },
     [
       requireCloudAuthIfActive,
-      state.currentUserId,
+      activeUserId,
       state.users,
       supabase,
+      pullSupabaseSnapshot,
       emitBroadcastEvent,
       addToast,
     ]
@@ -2194,7 +2474,7 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
       const target = state.matches.find((m) => m.id === matchId);
       if (!target || target.isFree) return;
 
-      const uid = state.currentUserId;
+      const uid = activeUserId;
       if (!target.playerIds.includes(uid)) {
         addToast(
           'Înscrie-te mai întâi la meci',
@@ -2207,6 +2487,7 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
       const alreadyPaid = (target.paidPlayerIds ?? []).includes(uid);
       const nextPaid = !alreadyPaid;
 
+      mutationEpochRef.current += 1;
       setState((prev) => ({
         ...prev,
         matches: prev.matches.map((m) => {
@@ -2222,10 +2503,13 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
       }));
 
       if (supabase) {
-        void supabase
-          .from('match_participants')
-          .update({ has_paid: nextPaid })
-          .match({ match_id: matchId, user_id: uid });
+        void (async () => {
+          await supabase
+            .from('match_participants')
+            .update({ has_paid: nextPaid })
+            .match({ match_id: matchId, user_id: uid });
+          await pullSupabaseSnapshot();
+        })();
       }
 
       emitBroadcastEvent({
@@ -2247,9 +2531,10 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
     [
       requireCloudAuthIfActive,
       state.matches,
-      state.currentUserId,
+      activeUserId,
       state.users,
       supabase,
+      pullSupabaseSnapshot,
       emitBroadcastEvent,
       addToast,
     ]
@@ -2263,7 +2548,7 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
       const target = state.matches.find((m) => m.id === matchId);
       if (!target) return;
 
-      const uid = state.currentUserId;
+      const uid = activeUserId;
       if (!target.playerIds.includes(uid) && target.hostId !== uid) {
         addToast(
           'Înscrie-te la meci mai întâi',
@@ -2288,6 +2573,7 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
       const actorName = state.users[uid]?.name || 'Jucător';
       const isClaiming = !item.claimedByUserId;
 
+      mutationEpochRef.current += 1;
       setState((prev) => ({
         ...prev,
         matches: prev.matches.map((m) => {
@@ -2308,13 +2594,16 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
       }));
 
       if (supabase) {
-        void supabase
-          .from('match_equipment')
-          .update({
-            claimed_by_user_id: isClaiming ? uid : null,
-            claimed_by_name: isClaiming ? actorName : null,
-          })
-          .eq('id', itemId);
+        void (async () => {
+          await supabase
+            .from('match_equipment')
+            .update({
+              claimed_by_user_id: isClaiming ? uid : null,
+              claimed_by_name: isClaiming ? actorName : null,
+            })
+            .eq('id', itemId);
+          await pullSupabaseSnapshot();
+        })();
       }
 
       emitBroadcastEvent({
@@ -2336,9 +2625,10 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
     [
       requireCloudAuthIfActive,
       state.matches,
-      state.currentUserId,
+      activeUserId,
       state.users,
       supabase,
+      pullSupabaseSnapshot,
       emitBroadcastEvent,
       addToast,
     ]
@@ -2353,7 +2643,7 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
       const target = state.matches.find((m) => m.id === matchId);
       if (!target) return;
 
-      const uid = state.currentUserId;
+      const uid = activeUserId;
       if (!target.playerIds.includes(uid) && target.hostId !== uid) {
         addToast(
           'Înscrie-te la meci mai întâi',
@@ -2382,6 +2672,7 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
         createdAt: Date.now(),
       };
 
+      mutationEpochRef.current += 1;
       setState((prev) => ({
         ...prev,
         matches: prev.matches.map((m) =>
@@ -2392,14 +2683,17 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
       }));
 
       if (supabase) {
-        void supabase.from('match_equipment').insert({
-          id: newItem.id,
-          match_id: matchId,
-          label: newItem.label,
-          claimed_by_user_id: null,
-          claimed_by_name: null,
-          created_at: newItem.createdAt,
-        });
+        void (async () => {
+          await supabase.from('match_equipment').insert({
+            id: newItem.id,
+            match_id: matchId,
+            label: newItem.label,
+            claimed_by_user_id: null,
+            claimed_by_name: null,
+            created_at: newItem.createdAt,
+          });
+          await pullSupabaseSnapshot();
+        })();
       }
 
       emitBroadcastEvent({
@@ -2419,20 +2713,25 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
     [
       requireCloudAuthIfActive,
       state.matches,
-      state.currentUserId,
+      activeUserId,
       state.users,
       supabase,
+      pullSupabaseSnapshot,
       emitBroadcastEvent,
       addToast,
     ]
   );
 
-  const isCloudGuest = isSupabaseCloudActive && !cloudAuthUserId;
-  const effectiveCurrentUserId = isCloudGuest ? '__guest__' : state.currentUserId;
-
   const currentUser = isCloudGuest
     ? GUEST_VISITOR_PROFILE
-    : state.users[state.currentUserId] ?? Object.values(state.users)[0];
+    : state.users[activeUserId] ??
+      (isSupabaseCloudActive
+        ? {
+            ...GUEST_VISITOR_PROFILE,
+            id: activeUserId,
+            name: 'Jucător SportlyTM',
+          }
+        : Object.values(state.users)[0]);
 
   const venueReports = state.venueReports ?? INITIAL_VENUE_REPORTS;
 
@@ -2444,7 +2743,7 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
   const value = useMemo<SportlyContextValue>(
     () => ({
       currentUser,
-      currentUserId: effectiveCurrentUserId,
+      currentUserId: activeUserId,
       users: state.users,
       venues: state.venues,
       venueReports,
@@ -2512,7 +2811,7 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
     }),
     [
       currentUser,
-      effectiveCurrentUserId,
+      activeUserId,
       state.users,
       state.venues,
       venueReports,
