@@ -395,6 +395,7 @@ export const MapView: React.FC = () => {
       hourlyRate: newVenueIsFree ? 0 : parsedRate,
       surface: newVenueSurface,
     });
+    if (!saved) return;
 
     setCostFilter('all');
     setOnlyActiveMatches(false);

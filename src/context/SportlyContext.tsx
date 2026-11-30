@@ -105,8 +105,23 @@ interface RealtimeBroadcastPayload {
 
 const TIMISOARA_CITY_CENTER = { lat: 45.7537, lng: 21.2257 };
 const TAB_USER_SESSION_KEY = 'sportlytm_tab_user_id_v1';
+const WELCOME_DISMISSED_SESSION_KEY = 'sportlytm_welcome_dismissed_v1';
 const NOTIFICATIONS_STORAGE_PREFIX = 'sportlytm_notifs_v1_';
 const REALTIME_CHANNEL_NAME = 'sportlytm_realtime_v1';
+
+const GUEST_VISITOR_PROFILE: PlayerProfile = {
+  id: '__guest__',
+  name: 'Vizitator SportlyTM',
+  age: 25,
+  neighborhood: 'Centru / Cetate',
+  avatarColor: 'emerald',
+  bio: 'Creează-ți contul gratuit în 20 de secunde pentru a te înscrie la meciuri, a crea jocuri noi și a discuta în chat cu jucătorii din Timișoara.',
+  preferredSports: [{ sport: 'Fotbal Sintetic', level: 'Intermediar' }],
+  availability: 'Seara & Weekend',
+  vibeTag: 'Hai la mișcare în Timișoara!',
+  matchesPlayedBase: 0,
+  favoriteSport: 'Fotbal Sintetic',
+};
 
 const TAB_INSTANCE_ID = `tab-${Date.now()}-${Math.random()
   .toString(36)
@@ -249,7 +264,8 @@ interface SportlyContextValue {
   isCloudAuthenticated: boolean;
   supabaseConfigSource: 'env' | 'runtime' | null;
   authModalOpen: boolean;
-  openAuthModal: () => void;
+  authModalInitialTab: 'register' | 'login';
+  openAuthModal: (defaultTab?: 'register' | 'login') => void;
   closeAuthModal: () => void;
   switchLocalUser: (userId: string) => void;
   registerAccount: (input: RegisterAccountInput) => Promise<boolean>;
@@ -271,7 +287,7 @@ interface SportlyContextValue {
   // Venues & Geolocation
   isFetchingVenues: boolean;
   refreshVenuesFromMap: () => Promise<void>;
-  addVenueOnMap: (input: AddVenueOnMapInput) => Venue;
+  addVenueOnMap: (input: AddVenueOnMapInput) => Venue | null;
   userLocation: UserGeoLocation | null;
   isLocatingUser: boolean;
   requestUserLocation: () => void;
@@ -328,6 +344,9 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
   const [supabaseConnVersion, setSupabaseConnVersion] = useState<number>(0);
   const [cloudAuthUserId, setCloudAuthUserId] = useState<string | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState<boolean>(false);
+  const [authModalInitialTab, setAuthModalInitialTab] = useState<
+    'register' | 'login'
+  >('register');
   const [notifications, setNotifications] = useState<AppNotification[]>(() =>
     loadNotificationsForUser(state.currentUserId)
   );
@@ -708,6 +727,17 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
           });
         }
 
+        try {
+          const urlMatchId = new URLSearchParams(window.location.search).get(
+            'match'
+          );
+          if (urlMatchId && nextMatches.some((m) => m.id === urlMatchId)) {
+            setSelectedMatchId((curr) => curr || urlMatchId);
+          }
+        } catch {
+          // ignore
+        }
+
         return {
           ...prev,
           users: mergedUsers,
@@ -737,6 +767,21 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
           ...prev,
           currentUserId: uid,
         }));
+      } else {
+        let hasMatchInviteParam = false;
+        let alreadyDismissedWelcome = false;
+        try {
+          const params = new URLSearchParams(window.location.search);
+          hasMatchInviteParam = Boolean(params.get('match'));
+          alreadyDismissedWelcome =
+            window.sessionStorage.getItem(WELCOME_DISMISSED_SESSION_KEY) === '1';
+        } catch {
+          // ignore
+        }
+        if (!hasMatchInviteParam && !alreadyDismissedWelcome) {
+          setAuthModalInitialTab('register');
+          setAuthModalOpen(true);
+        }
       }
     });
 
@@ -827,8 +872,24 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
   }, [supabase, pullSupabaseSnapshot]);
 
   // Auth & Multi-Account Operations
-  const openAuthModal = useCallback(() => setAuthModalOpen(true), []);
-  const closeAuthModal = useCallback(() => setAuthModalOpen(false), []);
+  const openAuthModal = useCallback(
+    (defaultTab?: 'register' | 'login') => {
+      setAuthModalInitialTab(
+        defaultTab ?? (cloudAuthUserId ? 'login' : 'register')
+      );
+      setAuthModalOpen(true);
+    },
+    [cloudAuthUserId]
+  );
+
+  const closeAuthModal = useCallback(() => {
+    try {
+      window.sessionStorage.setItem(WELCOME_DISMISSED_SESSION_KEY, '1');
+    } catch {
+      // ignore
+    }
+    setAuthModalOpen(false);
+  }, []);
 
   const switchLocalUser = useCallback(
     (userId: string) => {
@@ -873,8 +934,13 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
         });
 
         if (error) {
-          const msg = error.message.toLowerCase().includes('already registered')
-            ? 'Acest email are deja cont! Mergi la tab-ul „Intră / Schimbă” și introdu parola.'
+          const lower = error.message.toLowerCase();
+          const msg = lower.includes('already registered')
+            ? 'Acest email are deja cont! Apasă pe tab-ul „Am deja cont” și introdu parola.'
+            : lower.includes('rate limit')
+            ? 'Prea multe cereri de email într-un timp scurt. Așteaptă câteva minute sau verifică dacă ai deja cont.'
+            : lower.includes('password')
+            ? 'Parola trebuie să aibă cel puțin 6 caractere.'
             : error.message;
           addToast('Nu am putut crea contul', msg, 'warning');
           return false;
@@ -1074,9 +1140,16 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
   const signOutCloudSession = useCallback(async () => {
     if (supabase) {
       await supabase.auth.signOut();
+      setCloudAuthUserId(null);
+      addToast(
+        'Te-ai deconectat din cont',
+        'Poți intra oricând înapoi sau crea un cont nou.',
+        'info'
+      );
+      return;
     }
     switchLocalUser(CURRENT_USER_ID);
-  }, [supabase, switchLocalUser]);
+  }, [supabase, switchLocalUser, addToast]);
 
   const connectRuntimeSupabase = useCallback(
     async (url: string, anonKey: string): Promise<boolean> => {
@@ -1290,8 +1363,28 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
     await performOsmVenueSync(true);
   }, [performOsmVenueSync]);
 
+  const requireCloudAuthIfActive = useCallback(
+    (actionLabel: string): boolean => {
+      if (supabase && !cloudAuthUserId) {
+        setAuthModalInitialTab('register');
+        setAuthModalOpen(true);
+        addToast(
+          'Creează-ți contul în 20 de secunde! ⚽',
+          `Ai nevoie de un cont gratuit pe SportlyTM pentru ${actionLabel}.`,
+          'info'
+        );
+        return false;
+      }
+      return true;
+    },
+    [supabase, cloudAuthUserId, addToast]
+  );
+
   const addVenueOnMap = useCallback(
-    (input: AddVenueOnMapInput): Venue => {
+    (input: AddVenueOnMapInput): Venue | null => {
+      if (!requireCloudAuthIfActive('a adăuga un teren nou pe hartă')) {
+        return null;
+      }
       const resolvedZone =
         input.neighborhood?.trim() ||
         detectNearestNeighborhood(input.lat, input.lng);
@@ -1375,7 +1468,14 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
 
       return newVenue;
     },
-    [supabase, state.currentUserId, state.users, addToast, emitBroadcastEvent]
+    [
+      requireCloudAuthIfActive,
+      supabase,
+      state.currentUserId,
+      state.users,
+      addToast,
+      emitBroadcastEvent,
+    ]
   );
 
   const setActiveTab = useCallback((tab: ActiveTab) => {
@@ -1425,22 +1525,6 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
   const clearPrefilledVenue = useCallback(() => {
     setPrefilledVenueId(null);
   }, []);
-
-  const requireCloudAuthIfActive = useCallback(
-    (actionLabel: string): boolean => {
-      if (supabase && !cloudAuthUserId) {
-        setAuthModalOpen(true);
-        addToast(
-          'Autentificare necesară pentru Supabase Cloud',
-          `Intră în cont sau creează-ți rapid un profil pentru ${actionLabel}.`,
-          'info'
-        );
-        return false;
-      }
-      return true;
-    },
-    [supabase, cloudAuthUserId, addToast]
-  );
 
   const toggleJoinMatch = useCallback(
     (matchId: string) => {
@@ -2343,20 +2427,24 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
     ]
   );
 
-  const currentUser =
-    state.users[state.currentUserId] ?? Object.values(state.users)[0];
+  const isCloudGuest = isSupabaseCloudActive && !cloudAuthUserId;
+  const effectiveCurrentUserId = isCloudGuest ? '__guest__' : state.currentUserId;
+
+  const currentUser = isCloudGuest
+    ? GUEST_VISITOR_PROFILE
+    : state.users[state.currentUserId] ?? Object.values(state.users)[0];
 
   const venueReports = state.venueReports ?? INITIAL_VENUE_REPORTS;
 
   const unreadNotificationsCount = useMemo(
-    () => notifications.filter((n) => !n.read).length,
-    [notifications]
+    () => (isCloudGuest ? 0 : notifications.filter((n) => !n.read).length),
+    [notifications, isCloudGuest]
   );
 
   const value = useMemo<SportlyContextValue>(
     () => ({
       currentUser,
-      currentUserId: state.currentUserId,
+      currentUserId: effectiveCurrentUserId,
       users: state.users,
       venues: state.venues,
       venueReports,
@@ -2366,6 +2454,7 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
       isCloudAuthenticated: Boolean(cloudAuthUserId),
       supabaseConfigSource: supabaseCfg?.source ?? null,
       authModalOpen,
+      authModalInitialTab,
       openAuthModal,
       closeAuthModal,
       switchLocalUser,
@@ -2423,7 +2512,7 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
     }),
     [
       currentUser,
-      state.currentUserId,
+      effectiveCurrentUserId,
       state.users,
       state.venues,
       venueReports,
@@ -2433,6 +2522,7 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
       cloudAuthUserId,
       supabaseCfg,
       authModalOpen,
+      authModalInitialTab,
       openAuthModal,
       closeAuthModal,
       switchLocalUser,

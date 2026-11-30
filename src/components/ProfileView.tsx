@@ -17,6 +17,8 @@ import {
   Users,
   Wallet,
   ExternalLink,
+  UserPlus,
+  LogIn,
 } from 'lucide-react';
 import { useSportly } from '../context/SportlyContext';
 import {
@@ -53,6 +55,8 @@ export const ProfileView: React.FC = () => {
     updateCurrentUserProfile,
     openMatchDetails,
     openAuthModal,
+    isSupabaseCloudActive,
+    isCloudAuthenticated,
     setActiveTab,
     resetDemoData,
     addToast,
@@ -178,6 +182,49 @@ export const ProfileView: React.FC = () => {
 
   const totalMatchesPlayed = currentUser.matchesPlayedBase + myMatches.length;
 
+  if (isSupabaseCloudActive && !isCloudAuthenticated) {
+    return (
+      <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-6 pb-28 md:pb-14">
+        <section className="bg-white rounded-3xl border border-slate-200/90 shadow-sport overflow-hidden text-center">
+          <div className="bg-gradient-to-br from-[#064E3B] via-emerald-800 to-[#10B981] px-6 py-9 text-white">
+            <div className="w-16 h-16 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center mx-auto mb-3">
+              <UserPlus className="w-8 h-8 text-[#84CC16]" />
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
+              Creează-ți profilul pe SportlyTM
+            </h1>
+            <p className="text-sm text-emerald-100 mt-2 max-w-lg mx-auto leading-relaxed">
+              Fă-ți cont gratuit în 20 de secunde ca să îți setezi sporturile
+              preferate, cartierul din Timișoara, @revtag-ul Revolut și să poți
+              organiza sau intra în meciuri.
+            </p>
+          </div>
+
+          <div className="p-6 sm:p-8 space-y-4">
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => openAuthModal('register')}
+                className="w-full sm:w-auto min-h-[48px] px-6 py-3 rounded-2xl bg-[#10B981] hover:bg-emerald-600 text-white text-sm font-extrabold inline-flex items-center justify-center gap-2 shadow-md transition-all"
+              >
+                <UserPlus className="w-4 h-4" />
+                <span>Creează cont nou</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => openAuthModal('login')}
+                className="w-full sm:w-auto min-h-[48px] px-6 py-3 rounded-2xl bg-[#ECFDF5] hover:bg-emerald-100 text-[#064E3B] border border-emerald-300 text-sm font-extrabold inline-flex items-center justify-center gap-2 transition-colors"
+              >
+                <LogIn className="w-4 h-4 text-emerald-700" />
+                <span>Am deja cont – Intră</span>
+              </button>
+            </div>
+          </div>
+        </section>
+      </div>
+    );
+  }
+
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 pt-5 pb-28 md:pb-14 space-y-6">
       {/* Profile Hero Header Card */}
@@ -224,11 +271,11 @@ export const ProfileView: React.FC = () => {
               <div className="flex flex-wrap items-center gap-2 self-start sm:self-center shrink-0">
                 <button
                   type="button"
-                  onClick={openAuthModal}
+                  onClick={() => openAuthModal()}
                   className="min-h-[44px] px-3.5 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white border border-white/25 font-bold text-xs sm:text-sm inline-flex items-center gap-1.5 transition-colors"
                 >
                   <Users className="w-4 h-4 text-[#84CC16]" />
-                  <span>Cont / Multi-User</span>
+                  <span>Cont &amp; Sesiune</span>
                 </button>
                 <button
                   type="button"

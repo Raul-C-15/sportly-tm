@@ -15,6 +15,8 @@ import {
   Backpack,
   Check,
   X,
+  UserPlus,
+  LogIn,
 } from 'lucide-react';
 import { useSportly } from '../context/SportlyContext';
 import type { SkillLevel, SportCategory } from '../types';
@@ -76,6 +78,9 @@ export const CreateMatchView: React.FC = () => {
     clearPrefilledVenue,
     createMatch,
     setActiveTab,
+    isSupabaseCloudActive,
+    isCloudAuthenticated,
+    openAuthModal,
   } = useSportly();
 
   const defaultVenue = venues[0];
@@ -329,6 +334,38 @@ export const CreateMatchView: React.FC = () => {
           jucătorilor din Timișoara.
         </p>
       </div>
+
+      {isSupabaseCloudActive && !isCloudAuthenticated && (
+        <div className="mb-5 p-4 sm:px-5 rounded-2xl bg-[#ECFDF5] border border-emerald-300 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
+          <div>
+            <p className="text-xs sm:text-sm font-extrabold text-[#064E3B]">
+              Creează-ți rapid contul pentru a publica meciul pe numele tău
+            </p>
+            <p className="text-xs text-emerald-900/80 mt-0.5">
+              Durează 20 de secunde — astfel colegii știu cine organizează meciul
+              și îți pot scrie în chat!
+            </p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => openAuthModal('register')}
+              className="min-h-[40px] px-4 py-2 rounded-xl bg-[#10B981] hover:bg-emerald-600 text-white text-xs font-extrabold inline-flex items-center gap-1.5 shadow-sm"
+            >
+              <UserPlus className="w-3.5 h-3.5" />
+              <span>Creează cont</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => openAuthModal('login')}
+              className="min-h-[40px] px-3 py-2 rounded-xl bg-white hover:bg-emerald-50 text-[#064E3B] border border-emerald-300 text-xs font-bold inline-flex items-center gap-1.5"
+            >
+              <LogIn className="w-3.5 h-3.5 text-emerald-700" />
+              <span>Am deja cont</span>
+            </button>
+          </div>
+        </div>
+      )}
 
       <form
         onSubmit={handleSubmit}

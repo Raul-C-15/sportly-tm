@@ -9,6 +9,8 @@ import {
   Users,
   X,
   LocateFixed,
+  UserPlus,
+  LogIn,
 } from 'lucide-react';
 import { useSportly } from '../context/SportlyContext';
 import type { CostFilter, SkillLevel, SportCategory, Venue } from '../types';
@@ -31,6 +33,9 @@ export const FeedView: React.FC = () => {
     isLocatingUser,
     requestUserLocation,
     clearUserLocation,
+    isSupabaseCloudActive,
+    isCloudAuthenticated,
+    openAuthModal,
   } = useSportly();
 
   const [selectedSport, setSelectedSport] = useState<'Toate' | SportCategory>(
@@ -151,6 +156,39 @@ export const FeedView: React.FC = () => {
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-5 pb-28 md:pb-12">
+      {/* Guest Welcome Callout Banner */}
+      {isSupabaseCloudActive && !isCloudAuthenticated && (
+        <div className="mb-4 p-4 sm:px-5 rounded-2xl bg-[#ECFDF5] border border-emerald-300 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
+          <div>
+            <p className="text-xs sm:text-sm font-extrabold text-[#064E3B]">
+              Bun venit pe SportlyTM! Fă-ți cont gratuit în 20 de secunde
+            </p>
+            <p className="text-xs text-emerald-900/80 mt-0.5">
+              Cu un cont propriu poți crea meciuri noi, te poți înscrie pe teren
+              și poți scrie în chatul fiecărui meci.
+            </p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => openAuthModal('register')}
+              className="min-h-[40px] px-4 py-2 rounded-xl bg-[#10B981] hover:bg-emerald-600 text-white text-xs font-extrabold inline-flex items-center gap-1.5 shadow-sm transition-colors"
+            >
+              <UserPlus className="w-3.5 h-3.5" />
+              <span>Creează cont</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => openAuthModal('login')}
+              className="min-h-[40px] px-3.5 py-2 rounded-xl bg-white hover:bg-emerald-50 text-[#064E3B] border border-emerald-300 text-xs font-bold inline-flex items-center gap-1.5 transition-colors"
+            >
+              <LogIn className="w-3.5 h-3.5 text-emerald-700" />
+              <span>Am deja cont</span>
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Energetic Hero Banner */}
       <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#064E3B] via-emerald-800 to-emerald-600 text-white p-5 sm:p-7 mb-6 shadow-sport">
         <div
