@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#064E3B" />
+      <stop offset="55%" stop-color="#047857" />
+      <stop offset="100%" stop-color="#10B981" />
+    </linearGradient>
+    <linearGradient id="flameGrad" x1="20%" y1="0%" x2="80%" y2="100%">
+      <stop offset="0%" stop-color="#BEF264" />
+      <stop offset="100%" stop-color="#84CC16" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#bgGrad)" />
+  <!-- Subtle court lines motif -->
+  <rect x="64" y="64" width="384" height="384" rx="76" fill="none" stroke="#ECFDF5" stroke-opacity="0.16" stroke-width="10" />
+  <circle cx="256" cy="256" r="118" fill="none" stroke="#ECFDF5" stroke-opacity="0.16" stroke-width="10" />
+  <!-- SportlyTM Flame Emblem -->
+  <path
+    d="M276 96c8 46-24 76-46 104-28 35-38 69-22 108 13 31 44 52 80 50 47-2 84-41 84-90 0-43-25-77-53-102-6 27-21 44-39 51 11-36 14-77-4-121z"
+    fill="url(#flameGrad)"
+  />
+  <!-- Crisp White Inner Core + Lime Accent Ball -->
+  <path
+    d="M258 238c-16 20-21 42-10 64 8 16 25 26 44 25 22-1 40-19 40-42 0-20-12-36-28-49-4 14-12 22-23 25 4-10 3-17-23-23z"
+    fill="#ECFDF5"
+  />
+  <circle cx="372" cy="140" r="28" fill="#84CC16" stroke="#064E3B" stroke-width="10" />
+</svg>

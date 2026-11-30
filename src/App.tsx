@@ -10,6 +10,7 @@ import { ProfileView } from './components/ProfileView';
 import { MatchDetailsModal } from './components/MatchDetailsModal';
 import { PlayerProfileModal } from './components/PlayerProfileModal';
 import { AuthModal } from './components/AuthModal';
+import { InstallPwaBanner } from './components/InstallPwaBanner';
 
 const SportlyAppShell: React.FC = () => {
   const { activeTab, setActiveTab } = useSportly();
@@ -17,6 +18,7 @@ const SportlyAppShell: React.FC = () => {
   return (
     <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-slate-900 overflow-x-hidden">
       <Navbar />
+      <InstallPwaBanner />
       <ToastContainer />
 
       <main className="flex-1">

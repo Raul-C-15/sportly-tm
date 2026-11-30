@@ -219,6 +219,18 @@ function loadPersistedState(): SportlyPersistedState {
   return initial;
 }
 
+function getInitialTabFromUrl(): ActiveTab {
+  try {
+    const t = new URLSearchParams(window.location.search).get('tab');
+    if (t === 'feed' || t === 'map' || t === 'create' || t === 'profile') {
+      return t;
+    }
+  } catch {
+    // ignore
+  }
+  return 'feed';
+}
+
 function getInitialMatchIdFromUrl(matches: Match[]): string | null {
   try {
     const params = new URLSearchParams(window.location.search);
@@ -353,7 +365,9 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
   const [isFetchingVenues, setIsFetchingVenues] = useState<boolean>(false);
   const [userLocation, setUserLocation] = useState<UserGeoLocation | null>(null);
   const [isLocatingUser, setIsLocatingUser] = useState<boolean>(false);
-  const [activeTab, setActiveTabState] = useState<ActiveTab>('feed');
+  const [activeTab, setActiveTabState] = useState<ActiveTab>(
+    getInitialTabFromUrl
+  );
   const [selectedMatchId, setSelectedMatchId] = useState<string | null>(() =>
     getInitialMatchIdFromUrl(state.matches)
   );

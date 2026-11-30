@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bgMask" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#064E3B" />
+      <stop offset="60%" stop-color="#047857" />
+      <stop offset="100%" stop-color="#10B981" />
+    </linearGradient>
+    <linearGradient id="flameMask" x1="20%" y1="0%" x2="80%" y2="100%">
+      <stop offset="0%" stop-color="#BEF264" />
+      <stop offset="100%" stop-color="#84CC16" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bgMask)" />
+  <circle cx="256" cy="256" r="144" fill="none" stroke="#ECFDF5" stroke-opacity="0.16" stroke-width="10" />
+  <path
+    d="M272 126c7 38-20 63-38 86-23 29-31 57-18 89 11 26 36 43 66 41 39-2 70-34 70-75 0-35-21-64-44-84-5 22-17 36-32 42 9-30 12-64-4-99z"
+    fill="url(#flameMask)"
+  />
+  <path
+    d="M257 244c-13 16-17 34-8 52 7 13 21 21 36 20 18-1 33-15 33-34 0-16-10-29-23-40-3 11-10 18-19 20 3-8 2-14-19-18z"
+    fill="#ECFDF5"
+  />
+  <circle cx="352" cy="162" r="22" fill="#84CC16" stroke="#064E3B" stroke-width="8" />
+</svg>

@@ -13,9 +13,11 @@ import {
   Sparkles,
   ChevronDown,
   UserPlus,
+  Download,
 } from 'lucide-react';
 import { useSportly } from '../context/SportlyContext';
 import { Avatar } from './Avatar';
+import { isRunningStandalonePwa } from './InstallPwaBanner';
 import { formatRelativeMessageTime } from '../utils/sportConfig';
 import type { ActiveTab, AppNotification } from '../types';
 
@@ -147,8 +149,24 @@ export const Navbar: React.FC = () => {
             })}
           </nav>
 
-          {/* Right Actions: Create Match + Live Notifications Bell + Multi-User Account Button */}
+          {/* Right Actions: Create Match + Install App + Live Notifications Bell + Account */}
           <div className="flex items-center gap-2">
+            {/* Install PWA Quick Trigger (hidden once installed) */}
+            {!isRunningStandalonePwa() && (
+              <button
+                type="button"
+                onClick={() =>
+                  window.dispatchEvent(new CustomEvent('sportlytm:open-install'))
+                }
+                title="Instalează aplicația SportlyTM pe telefon"
+                aria-label="Instalează aplicația pe telefon"
+                className="min-h-[44px] px-2.5 sm:px-3 py-2 rounded-2xl border border-emerald-200 bg-[#ECFDF5] hover:bg-emerald-100 text-[#064E3B] text-xs font-extrabold inline-flex items-center gap-1.5 transition-colors"
+              >
+                <Download className="w-4 h-4 text-emerald-700" />
+                <span className="hidden xl:inline">Instalează App</span>
+              </button>
+            )}
+
             {/* Desktop Create Match CTA */}
             <button
               type="button"
@@ -318,10 +336,10 @@ export const Navbar: React.FC = () => {
         </div>
       </header>
 
-      {/* Mobile Fixed Bottom Navigation Bar (4 Tabs, z-50, >= 44px touch targets) */}
+      {/* Mobile Fixed Bottom Navigation Bar (4 Tabs, z-50, >= 44px touch targets + iOS safe-area) */}
       <nav
         aria-label="Navigare principală mobil"
-        className="md:hidden fixed bottom-0 inset-x-0 z-50 bg-white/95 backdrop-blur-md border-t border-slate-200/90 shadow-[0_-4px_20px_rgba(6,78,59,0.06)] px-2 py-1.5"
+        className="md:hidden fixed bottom-0 inset-x-0 z-50 bg-white/95 backdrop-blur-md border-t border-slate-200/90 shadow-[0_-4px_20px_rgba(6,78,59,0.06)] px-2 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))]"
       >
         <div className="grid grid-cols-4 gap-1 max-w-md mx-auto">
           <button
