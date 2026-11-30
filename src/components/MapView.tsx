@@ -18,15 +18,31 @@ import {
   Check,
   AlertCircle,
   Search,
+  LocateFixed,
+  Navigation,
+  Flame,
+  ShieldCheck,
+  Users,
+  Send,
 } from 'lucide-react';
 import { useSportly } from '../context/SportlyContext';
-import type { SportCategory, Venue, VenueCostFilter } from '../types';
+import type {
+  CrowdLevel,
+  SportCategory,
+  Venue,
+  VenueCostFilter,
+  VenueStatusReport,
+} from '../types';
 import {
   SPORT_CATEGORIES,
   SPORT_CONFIG,
   TIMISOARA_NEIGHBORHOODS,
+  VENUE_COMMUNITY_STATUS_TAGS,
   detectNearestNeighborhood,
+  formatDistanceMeters,
   formatMatchDateTime,
+  formatRelativeMessageTime,
+  haversineMeters,
 } from '../utils/sportConfig';
 import { TimisoaraMap } from './TimisoaraMap';
 
@@ -46,13 +62,36 @@ function normalizeText(value: string): string {
     .replace(/[\u0300-\u036f]/g, '');
 }
 
+const CROWD_LEVEL_OPTIONS: CrowdLevel[] = [
+  'Liber / Lejer',
+  'Moderat',
+  'Aglomerat seara',
+];
+
+function getCrowdBadgeStyle(level: CrowdLevel): string {
+  switch (level) {
+    case 'Liber / Lejer':
+      return 'bg-[#ECFDF5] text-[#064E3B] border-emerald-300';
+    case 'Moderat':
+      return 'bg-sky-50 text-sky-900 border-sky-200';
+    case 'Aglomerat seara':
+      return 'bg-amber-50 text-amber-900 border-amber-300';
+  }
+}
+
 export const MapView: React.FC = () => {
   const {
     venues,
+    venueReports,
+    submitVenueReport,
     matches,
     isFetchingVenues,
     refreshVenuesFromMap,
     addVenueOnMap,
+    userLocation,
+    isLocatingUser,
+    requestUserLocation,
+    clearUserLocation,
     focusedVenueId,
     setFocusedVenueId,
     startCreateMatchAtVenue,
@@ -61,6 +100,7 @@ export const MapView: React.FC = () => {
 
   const [viewMode, setViewMode] = useState<'map' | 'list'>('map');
   const [costFilter, setCostFilter] = useState<VenueCostFilter>('all');
+  const [onlyActiveMatches, setOnlyActiveMatches] = useState<boolean>(false);
   const [sportFilter, setSportFilter] = useState<'Toate' | SportCategory>(
     'Toate'
   );
@@ -69,6 +109,7 @@ export const MapView: React.FC = () => {
     venues[0]?.id ?? null
   );
   const [flyToSignal, setFlyToSignal] = useState<number>(0);
+  const [userLocFlySignal, setUserLocFlySignal] = useState<number>(0);
   const [mobileSheetOpen, setMobileSheetOpen] = useState<boolean>(false);
 
   // "+ Adaugă teren nou" Interactive Pin-Drop State
@@ -91,12 +132,78 @@ export const MapView: React.FC = () => {
   const [addFormError, setAddFormError] = useState<string>('');
   const [mobileAddSheetOpen, setMobileAddSheetOpen] = useState<boolean>(false);
 
+  // Community Venue Status Report Form State
+  const [reportingVenueId, setReportingVenueId] = useState<string | null>(null);
+  const [reportTags, setReportTags] = useState<string[]>([]);
+  const [reportCrowd, setReportCrowd] = useState<CrowdLevel>('Liber / Lejer');
+  const [reportNote, setReportNote] = useState<string>('');
+
+  const reportsByVenueId = useMemo(() => {
+    const grouped: Record<string, VenueStatusReport[]> = {};
+    for (const rep of venueReports) {
+      if (!grouped[rep.venueId]) {
+        grouped[rep.venueId] = [];
+      }
+      grouped[rep.venueId].push(rep);
+    }
+    for (const key of Object.keys(grouped)) {
+      grouped[key].sort((a, b) => b.createdAt - a.createdAt);
+    }
+    return grouped;
+  }, [venueReports]);
+
+  const toggleReportTag = (tag: string) => {
+    setReportTags((prev) =>
+      prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]
+    );
+  };
+
+  const handleOpenReportForm = (venueId: string) => {
+    if (reportingVenueId === venueId) {
+      setReportingVenueId(null);
+      return;
+    }
+    setReportingVenueId(venueId);
+    setReportTags([]);
+    setReportCrowd('Liber / Lejer');
+    setReportNote('');
+  };
+
+  const handleVenueReportSubmit = (e: React.FormEvent, venueId: string) => {
+    e.preventDefault();
+    submitVenueReport({
+      venueId,
+      statusTags: reportTags,
+      crowdLevel: reportCrowd,
+      note: reportNote,
+    });
+    if (reportTags.length > 0 || reportNote.trim().length > 0) {
+      setReportingVenueId(null);
+      setReportTags([]);
+      setReportNote('');
+    }
+  };
+
+  const matchCountByVenueId = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const m of matches) {
+      counts[m.venueId] = (counts[m.venueId] || 0) + 1;
+    }
+    return counts;
+  }, [matches]);
+
+  const venuesWithActiveMatchesCount = useMemo(
+    () => venues.filter((v) => (matchCountByVenueId[v.id] || 0) > 0).length,
+    [venues, matchCountByVenueId]
+  );
+
   // When navigating from "Vezi terenul pe hartă" in MatchDetailsModal
   useEffect(() => {
     if (focusedVenueId) {
       setIsAddingVenueMode(false);
       setDraftPinCoords(null);
       setCostFilter('all');
+      setOnlyActiveMatches(false);
       setSportFilter('Toate');
       setSearchQuery('');
       setViewMode('map');
@@ -126,11 +233,28 @@ export const MapView: React.FC = () => {
     return () => window.removeEventListener('keydown', handleKey);
   }, [mobileSheetOpen, mobileAddSheetOpen, isAddingVenueMode]);
 
+  const distanceByVenueId = useMemo(() => {
+    if (!userLocation) return {} as Record<string, number>;
+    const map: Record<string, number> = {};
+    for (const v of venues) {
+      map[v.id] = haversineMeters(
+        userLocation.lat,
+        userLocation.lng,
+        v.lat,
+        v.lng
+      );
+    }
+    return map;
+  }, [venues, userLocation]);
+
   const filteredVenues = useMemo(() => {
     const q = normalizeText(searchQuery.trim());
-    return venues.filter((venue) => {
+    const base = venues.filter((venue) => {
       if (costFilter === 'free' && !venue.isFree) return false;
       if (costFilter === 'paid' && venue.isFree) return false;
+      if (onlyActiveMatches && !(matchCountByVenueId[venue.id] > 0)) {
+        return false;
+      }
       if (sportFilter !== 'Toate' && !venue.sports.includes(sportFilter)) {
         return false;
       }
@@ -144,7 +268,26 @@ export const MapView: React.FC = () => {
       }
       return true;
     });
-  }, [venues, costFilter, sportFilter, searchQuery]);
+
+    if (userLocation) {
+      return [...base].sort(
+        (a, b) =>
+          (distanceByVenueId[a.id] ?? Number.MAX_SAFE_INTEGER) -
+          (distanceByVenueId[b.id] ?? Number.MAX_SAFE_INTEGER)
+      );
+    }
+
+    return base;
+  }, [
+    venues,
+    costFilter,
+    onlyActiveMatches,
+    matchCountByVenueId,
+    sportFilter,
+    searchQuery,
+    userLocation,
+    distanceByVenueId,
+  ]);
 
   useEffect(() => {
     if (filteredVenues.length === 0) {
@@ -166,13 +309,24 @@ export const MapView: React.FC = () => {
 
   const hasActiveFilters =
     costFilter !== 'all' ||
+    onlyActiveMatches ||
     sportFilter !== 'Toate' ||
     searchQuery.trim().length > 0;
 
   const resetFilters = () => {
     setCostFilter('all');
+    setOnlyActiveMatches(false);
     setSportFilter('Toate');
     setSearchQuery('');
+  };
+
+  const handleToggleNearMe = () => {
+    if (userLocation) {
+      clearUserLocation();
+    } else {
+      requestUserLocation();
+      setUserLocFlySignal((n) => n + 1);
+    }
   };
 
   const handleStartAddVenueMode = () => {
@@ -243,6 +397,7 @@ export const MapView: React.FC = () => {
     });
 
     setCostFilter('all');
+    setOnlyActiveMatches(false);
     setSportFilter('Toate');
     setSearchQuery('');
     setIsAddingVenueMode(false);
@@ -468,6 +623,20 @@ export const MapView: React.FC = () => {
     inListView = false
   ) => {
     const venueMatches = matches.filter((m) => m.venueId === venue.id);
+    const vReports = reportsByVenueId[venue.id] || [];
+    const latestReport = vReports[0];
+    const tagFrequencyMap = new Map<string, number>();
+    for (const rep of vReports) {
+      for (const tag of rep.statusTags) {
+        tagFrequencyMap.set(tag, (tagFrequencyMap.get(tag) || 0) + 1);
+      }
+    }
+    const aggregatedTags = Array.from(tagFrequencyMap.entries()).sort(
+      (a, b) => b[1] - a[1]
+    );
+    const recentNotes = vReports.filter((r) => r.note.trim().length > 0).slice(0, 2);
+    const isReportingHere = reportingVenueId === venue.id;
+    const distMeters = userLocation ? distanceByVenueId[venue.id] : undefined;
     const googleMapsUrl = `https://www.google.com/maps/search/?api=1&query=${venue.lat},${venue.lng}`;
 
     return (
@@ -485,6 +654,13 @@ export const MapView: React.FC = () => {
                 ) : (
                   <span className="inline-flex items-center px-2.5 py-1 rounded-xl text-xs font-extrabold uppercase bg-[#064E3B] text-white">
                     De Închiriat • {venue.hourlyRate} RON/oră
+                  </span>
+                )}
+
+                {typeof distMeters === 'number' && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-extrabold bg-sky-50 text-sky-900 border border-sky-200">
+                    <Navigation className="w-3 h-3 text-sky-600" />
+                    {formatDistanceMeters(distMeters)}
                   </span>
                 )}
 
@@ -581,11 +757,206 @@ export const MapView: React.FC = () => {
             </div>
           </div>
 
+          {/* Community Confirmed Venue Status Card */}
+          <div className="rounded-2xl bg-[#ECFDF5]/55 border border-emerald-200/90 p-3.5 space-y-2.5">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-1.5">
+                <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span className="text-xs font-extrabold text-[#064E3B] uppercase tracking-wide">
+                  Status teren comunitate
+                </span>
+                {vReports.length > 0 && (
+                  <span className="px-2 py-0.5 rounded-full bg-white border border-emerald-200 text-[10px] font-extrabold text-emerald-800">
+                    {vReports.length}{' '}
+                    {vReports.length === 1 ? 'verificare' : 'verificări'}
+                  </span>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => handleOpenReportForm(venue.id)}
+                className={`min-h-[36px] px-3 py-1 rounded-xl text-xs font-extrabold inline-flex items-center gap-1 transition-all border ${
+                  isReportingHere
+                    ? 'bg-white text-slate-700 border-slate-300'
+                    : 'bg-[#064E3B] hover:bg-emerald-900 text-white border-[#064E3B]'
+                }`}
+              >
+                {isReportingHere ? (
+                  <>
+                    <X className="w-3.5 h-3.5" />
+                    <span>Închide</span>
+                  </>
+                ) : (
+                  <>
+                    <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+                    <span>Confirmă status</span>
+                  </>
+                )}
+              </button>
+            </div>
+
+            {latestReport ? (
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                  <span
+                    className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg font-extrabold border ${getCrowdBadgeStyle(
+                      latestReport.crowdLevel
+                    )}`}
+                  >
+                    <Users className="w-3 h-3" />
+                    <span>{latestReport.crowdLevel}</span>
+                  </span>
+                  <span className="text-slate-500 font-semibold">
+                    Verificat {formatRelativeMessageTime(latestReport.createdAt)}
+                  </span>
+                </div>
+
+                {aggregatedTags.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {aggregatedTags.slice(0, 6).map(([tag, count]) => (
+                      <span
+                        key={tag}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-white border border-emerald-200/90 text-[11px] font-bold text-[#064E3B]"
+                      >
+                        <Check className="w-3 h-3 text-emerald-600 stroke-[2.75]" />
+                        <span>{tag}</span>
+                        {count > 1 && (
+                          <span className="text-[10px] text-emerald-700 font-extrabold">
+                            ({count}×)
+                          </span>
+                        )}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                {recentNotes.length > 0 && (
+                  <div className="space-y-1.5 pt-1">
+                    {recentNotes.map((rep) => (
+                      <div
+                        key={rep.id}
+                        className="p-2.5 rounded-xl bg-white/90 border border-emerald-100 text-xs text-slate-700"
+                      >
+                        <p className="font-medium leading-snug">
+                          „{rep.note}”
+                        </p>
+                        <p className="text-[10px] font-bold text-slate-400 mt-1">
+                          {rep.authorName} •{' '}
+                          {formatRelativeMessageTime(rep.createdAt)}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ) : (
+              !isReportingHere && (
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  Nicio verificare recentă de la jucători. Ai fost pe acest
+                  teren? Apasă <strong>Confirmă status</strong> ca să anunți
+                  starea porților, nocturna sau aglomerația!
+                </p>
+              )
+            )}
+
+            {isReportingHere && (
+              <form
+                onSubmit={(e) => handleVenueReportSubmit(e, venue.id)}
+                className="p-3 rounded-xl bg-white border border-emerald-200 space-y-3 mt-1"
+              >
+                <div>
+                  <span className="block text-[11px] font-extrabold text-slate-700 uppercase tracking-wide mb-1.5">
+                    Nivel aglomerație acum / seara
+                  </span>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {CROWD_LEVEL_OPTIONS.map((lvl) => {
+                      const active = reportCrowd === lvl;
+                      return (
+                        <button
+                          key={lvl}
+                          type="button"
+                          onClick={() => setReportCrowd(lvl)}
+                          className={`min-h-[38px] px-2 py-1 rounded-xl text-[11px] font-extrabold border transition-all ${
+                            active
+                              ? 'bg-[#064E3B] text-white border-[#064E3B]'
+                              : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                          }`}
+                        >
+                          {lvl}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div>
+                  <span className="block text-[11px] font-extrabold text-slate-700 uppercase tracking-wide mb-1.5">
+                    Ce ai verificat pe teren?
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {VENUE_COMMUNITY_STATUS_TAGS.map((tag) => {
+                      const selected = reportTags.includes(tag);
+                      return (
+                        <button
+                          key={tag}
+                          type="button"
+                          onClick={() => toggleReportTag(tag)}
+                          className={`min-h-[34px] px-2.5 py-1 rounded-xl text-[11px] font-bold inline-flex items-center gap-1 border transition-all ${
+                            selected
+                              ? 'bg-[#ECFDF5] text-[#064E3B] border-emerald-400 ring-1 ring-emerald-300'
+                              : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                          }`}
+                        >
+                          {selected && (
+                            <Check className="w-3 h-3 text-emerald-600 stroke-[2.75]" />
+                          )}
+                          <span>{tag}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-extrabold text-slate-700 uppercase tracking-wide mb-1">
+                    Observație scurtă (opțional)
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={160}
+                    value={reportNote}
+                    onChange={(e) => setReportNote(e.target.value)}
+                    placeholder="Ex: Plasă nouă la coș, luminile se sting la 22:30..."
+                    className="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  />
+                </div>
+
+                <div className="flex items-center justify-end gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setReportingVenueId(null)}
+                    className="min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100"
+                  >
+                    Anulează
+                  </button>
+                  <button
+                    type="submit"
+                    className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-[#10B981] hover:bg-emerald-600 text-white text-xs font-extrabold inline-flex items-center gap-1.5 shadow-sm transition-colors"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    <span>Publică statusul</span>
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+
           {/* Active Matches at This Venue */}
           {venueMatches.length > 0 && (
-            <div className="rounded-2xl bg-[#ECFDF5]/70 border border-emerald-200 p-3.5">
-              <p className="text-xs font-extrabold text-[#064E3B] uppercase tracking-wider flex items-center gap-1.5 mb-2">
-                <CalendarCheck2 className="w-4 h-4 text-emerald-600" />
+            <div className="rounded-2xl bg-amber-50/80 border border-amber-200 p-3.5">
+              <p className="text-xs font-extrabold text-amber-950 uppercase tracking-wider flex items-center gap-1.5 mb-2">
+                <CalendarCheck2 className="w-4 h-4 text-amber-600" />
                 <span>Meciuri deschise aici ({venueMatches.length})</span>
               </p>
               <div className="space-y-1.5">
@@ -599,7 +970,7 @@ export const MapView: React.FC = () => {
                         setMobileSheetOpen(false);
                         openMatchDetails(m.id);
                       }}
-                      className="w-full p-2.5 rounded-xl bg-white hover:bg-emerald-50 border border-emerald-200/80 flex items-center justify-between gap-2 text-left transition-colors"
+                      className="w-full p-2.5 rounded-xl bg-white hover:bg-amber-50 border border-amber-200/90 flex items-center justify-between gap-2 text-left transition-colors"
                     >
                       <div className="min-w-0">
                         <p className="text-xs font-bold text-slate-900 truncate">
@@ -702,8 +1073,28 @@ export const MapView: React.FC = () => {
           </p>
         </div>
 
-        {/* Action Toolbar: + Adaugă teren nou, Reîncarcă din hartă, Hartă/Listă */}
+        {/* Action Toolbar: Lângă mine, + Adaugă teren nou, Reîncarcă, Hartă/Listă */}
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={isLocatingUser}
+            onClick={handleToggleNearMe}
+            className={`min-h-[44px] px-3.5 py-2 rounded-2xl text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5 border shadow-sm transition-all ${
+              userLocation
+                ? 'bg-sky-50 text-sky-900 border-sky-300 ring-1 ring-sky-200'
+                : 'bg-white hover:bg-sky-50/70 text-[#064E3B] border-slate-200'
+            }`}
+          >
+            <LocateFixed className="w-4 h-4 text-sky-600" />
+            <span>
+              {isLocatingUser
+                ? 'Se localizează...'
+                : userLocation
+                ? `Lângă mine (${userLocation.label}) ✕`
+                : 'Lângă mine'}
+            </span>
+          </button>
+
           <button
             type="button"
             onClick={handleStartAddVenueMode}
@@ -809,7 +1200,7 @@ export const MapView: React.FC = () => {
                   : 'bg-slate-100 text-slate-700 hover:bg-slate-200/70'
               }`}
             >
-              Toate terenurile ({venues.length})
+              Toate ({venues.length})
             </button>
             <button
               type="button"
@@ -822,7 +1213,7 @@ export const MapView: React.FC = () => {
             >
               <span className="w-2.5 h-2.5 rounded-full bg-[#84CC16] border border-[#064E3B]" />
               <span>
-                Doar Gratis ({venues.filter((v) => v.isFree).length})
+                Gratis ({venues.filter((v) => v.isFree).length})
               </span>
             </button>
             <button
@@ -838,6 +1229,18 @@ export const MapView: React.FC = () => {
               <span>
                 De Închiriat ({venues.filter((v) => !v.isFree).length})
               </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setOnlyActiveMatches((v) => !v)}
+              className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 transition-all border ${
+                onlyActiveMatches
+                  ? 'bg-amber-100 text-amber-950 border-amber-400 ring-1 ring-amber-300'
+                  : 'bg-white text-slate-700 border-slate-200 hover:bg-amber-50/70'
+              }`}
+            >
+              <Flame className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
+              <span>Cu meciuri active ({venuesWithActiveMatchesCount})</span>
             </button>
           </div>
 
@@ -952,6 +1355,9 @@ export const MapView: React.FC = () => {
           <div className="lg:col-span-7 xl:col-span-8 space-y-3">
             <TimisoaraMap
               venues={filteredVenues}
+              matchCountByVenueId={matchCountByVenueId}
+              userLocation={userLocation}
+              userLocFlySignal={userLocFlySignal}
               selectedVenueId={selectedVenueId}
               flyToSignal={flyToSignal}
               onSelectVenue={(id) => handlePinOrCardSelect(id, true, true)}
@@ -965,6 +1371,10 @@ export const MapView: React.FC = () => {
               <div className="lg:hidden flex items-center gap-2.5 overflow-x-auto no-scrollbar py-1">
                 {filteredVenues.slice(0, 35).map((venue) => {
                   const isSelected = venue.id === selectedVenueId;
+                  const dist = userLocation
+                    ? distanceByVenueId[venue.id]
+                    : undefined;
+                  const mCount = matchCountByVenueId[venue.id] || 0;
                   return (
                     <button
                       key={venue.id}
@@ -972,16 +1382,26 @@ export const MapView: React.FC = () => {
                       onClick={() =>
                         handlePinOrCardSelect(venue.id, true, true)
                       }
-                      className={`min-h-[52px] px-3.5 py-2 rounded-2xl border text-left shrink-0 transition-all max-w-[240px] ${
+                      className={`min-h-[54px] px-3.5 py-2 rounded-2xl border text-left shrink-0 transition-all max-w-[250px] ${
                         isSelected
                           ? 'bg-[#ECFDF5] border-emerald-400 shadow-sm'
                           : 'bg-white border-slate-200'
                       }`}
                     >
-                      <p className="text-xs font-extrabold text-[#064E3B] truncate">
-                        {venue.name}
-                      </p>
+                      <div className="flex items-center justify-between gap-1.5">
+                        <p className="text-xs font-extrabold text-[#064E3B] truncate">
+                          {venue.name}
+                        </p>
+                        {mCount > 0 && (
+                          <span className="px-1.5 py-0.2 rounded-full bg-amber-100 text-amber-900 text-[10px] font-black shrink-0">
+                            {mCount} meci
+                          </span>
+                        )}
+                      </div>
                       <p className="text-[11px] text-slate-500 truncate">
+                        {typeof dist === 'number'
+                          ? `${formatDistanceMeters(dist)} • `
+                          : ''}
                         {venue.isFree
                           ? 'Gratis'
                           : `${venue.hourlyRate} RON/oră`}{' '}
@@ -995,7 +1415,7 @@ export const MapView: React.FC = () => {
           </div>
 
           {/* Desktop Right Panel: Add New Court Form OR Selected Venue Details */}
-          <aside className="hidden lg:block lg:col-span-5 xl:col-span-4 bg-white rounded-3xl border border-slate-200 p-5 shadow-sport sticky top-20">
+          <aside className="hidden lg:block lg:col-span-5 xl:col-span-4 bg-white rounded-3xl border border-slate-200 p-5 shadow-sport sticky top-20 max-h-[calc(100dvh-6rem)] overflow-y-auto">
             {isAddingVenueMode
               ? renderAddVenueForm()
               : selectedVenue && renderVenueDetailsContent(selectedVenue)}

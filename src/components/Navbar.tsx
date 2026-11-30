@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Flame,
   MapPin,
@@ -6,14 +6,58 @@ import {
   User,
   CalendarCheck2,
   Compass,
+  Bell,
+  CheckCheck,
+  Users,
+  MessageCircle,
+  Sparkles,
+  ChevronDown,
 } from 'lucide-react';
 import { useSportly } from '../context/SportlyContext';
 import { Avatar } from './Avatar';
-import type { ActiveTab } from '../types';
+import { formatRelativeMessageTime } from '../utils/sportConfig';
+import type { ActiveTab, AppNotification } from '../types';
 
 export const Navbar: React.FC = () => {
-  const { activeTab, setActiveTab, currentUser, matches, currentUserId } =
-    useSportly();
+  const {
+    activeTab,
+    setActiveTab,
+    currentUser,
+    matches,
+    currentUserId,
+    isSupabaseCloudActive,
+    isCloudAuthenticated,
+    openAuthModal,
+    notifications,
+    unreadNotificationsCount,
+    markAllNotificationsRead,
+    markNotificationRead,
+    openMatchDetails,
+  } = useSportly();
+
+  const [notifOpen, setNotifOpen] = useState<boolean>(false);
+  const notifContainerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!notifOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (
+        notifContainerRef.current &&
+        !notifContainerRef.current.contains(e.target as Node)
+      ) {
+        setNotifOpen(false);
+      }
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setNotifOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    window.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      window.removeEventListener('keydown', handleEsc);
+    };
+  }, [notifOpen]);
 
   const myJoinedCount = matches.filter((m) =>
     m.playerIds.includes(currentUserId)
@@ -38,18 +82,26 @@ export const Navbar: React.FC = () => {
       },
     ];
 
+  const handleNotificationClick = (n: AppNotification) => {
+    markNotificationRead(n.id);
+    setNotifOpen(false);
+    if (n.matchId && matches.some((m) => m.id === n.matchId)) {
+      openMatchDetails(n.matchId, n.openChat ? 'chat' : 'details');
+    }
+  };
+
   return (
     <>
       {/* Sticky Top Header (Desktop & Mobile) - z-50 so Leaflet never overlaps */}
       <header className="sticky top-0 inset-x-0 z-50 bg-white/95 backdrop-blur-md border-b border-emerald-100/80 shadow-sm">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2.5">
           {/* Brand Logo */}
           <button
             type="button"
             onClick={() => setActiveTab('feed')}
             className="flex items-center gap-2.5 text-left group focus:outline-none min-h-[44px]"
           >
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#064E3B] via-emerald-600 to-emerald-500 flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform">
+            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#064E3B] via-emerald-600 to-emerald-500 flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform shrink-0">
               <Flame className="w-5 h-5 text-[#84CC16] fill-[#84CC16]" />
             </div>
             <div>
@@ -61,7 +113,7 @@ export const Navbar: React.FC = () => {
                   TM
                 </span>
               </div>
-              <p className="text-[11px] font-medium text-slate-500 mt-0.5 hidden xs:block sm:block">
+              <p className="text-[11px] font-medium text-slate-500 mt-0.5 hidden sm:block">
                 Meciuri &amp; Terenuri Timișoara
               </p>
             </div>
@@ -94,24 +146,13 @@ export const Navbar: React.FC = () => {
             })}
           </nav>
 
-          {/* Right Actions */}
-          <div className="flex items-center gap-2.5">
-            {/* Location Pill on Mobile/Tablet */}
-            <button
-              type="button"
-              onClick={() => setActiveTab('map')}
-              className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[44px] md:min-h-0 md:py-1.5 rounded-xl bg-[#ECFDF5] text-[#064E3B] border border-emerald-200/80 text-xs font-semibold hover:bg-emerald-100/70 transition-colors"
-              title="Deschide harta terenurilor din Timișoara"
-            >
-              <MapPin className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-              <span>Timișoara</span>
-            </button>
-
+          {/* Right Actions: Create Match + Live Notifications Bell + Multi-User Account Button */}
+          <div className="flex items-center gap-2">
             {/* Desktop Create Match CTA */}
             <button
               type="button"
               onClick={() => setActiveTab('create')}
-              className={`hidden md:inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition-all shadow-sm ${
+              className={`hidden lg:inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition-all shadow-sm ${
                 activeTab === 'create'
                   ? 'bg-[#064E3B] text-white ring-2 ring-emerald-300'
                   : 'bg-[#10B981] hover:bg-emerald-600 text-white hover:shadow-md active:scale-[0.98]'
@@ -121,23 +162,128 @@ export const Navbar: React.FC = () => {
               <span>Creează Meci</span>
             </button>
 
-            {/* Quick User Avatar Button */}
+            {/* Live Notifications Center Popover */}
+            <div ref={notifContainerRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setNotifOpen((v) => !v)}
+                aria-label="Notificări"
+                title="Notificări meciuri & chat"
+                className={`relative min-h-[44px] min-w-[44px] rounded-2xl border inline-flex items-center justify-center transition-colors ${
+                  notifOpen
+                    ? 'bg-[#ECFDF5] border-emerald-300 text-[#064E3B]'
+                    : 'bg-white hover:bg-slate-50 border-slate-200 text-slate-600 hover:text-[#064E3B]'
+                }`}
+              >
+                <Bell className="w-4 h-4" />
+                {unreadNotificationsCount > 0 && (
+                  <span className="absolute -top-1 -right-1 min-w-[19px] h-[19px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-black flex items-center justify-center ring-2 ring-white">
+                    {unreadNotificationsCount > 9
+                      ? '9+'
+                      : unreadNotificationsCount}
+                  </span>
+                )}
+              </button>
+
+              {notifOpen && (
+                <div className="absolute right-0 mt-2 w-[320px] sm:w-[360px] max-h-[75vh] bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col z-50">
+                  <div className="px-4 py-3 border-b border-slate-100 bg-[#F8FAFC] flex items-center justify-between gap-2">
+                    <span className="text-xs font-extrabold uppercase tracking-wider text-[#064E3B]">
+                      Notificări Live ({notifications.length})
+                    </span>
+                    {unreadNotificationsCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={markAllNotificationsRead}
+                        className="text-[11px] font-bold text-emerald-700 hover:text-[#064E3B] inline-flex items-center gap-1"
+                      >
+                        <CheckCheck className="w-3.5 h-3.5" />
+                        <span>Marchează citite</span>
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="overflow-y-auto divide-y divide-slate-100 max-h-[360px]">
+                    {notifications.length === 0 ? (
+                      <div className="p-6 text-center text-xs text-slate-500">
+                        Nicio notificare nouă momentan.
+                      </div>
+                    ) : (
+                      notifications.map((n) => (
+                        <button
+                          key={n.id}
+                          type="button"
+                          onClick={() => handleNotificationClick(n)}
+                          className={`w-full p-3.5 text-left flex items-start gap-3 hover:bg-[#ECFDF5]/50 transition-colors ${
+                            !n.read ? 'bg-[#ECFDF5]/35' : 'bg-white'
+                          }`}
+                        >
+                          <span
+                            className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${
+                              n.kind === 'chat'
+                                ? 'bg-sky-100 text-sky-700'
+                                : n.kind === 'full'
+                                ? 'bg-amber-100 text-amber-800'
+                                : 'bg-emerald-100 text-emerald-700'
+                            }`}
+                          >
+                            {n.kind === 'chat' ? (
+                              <MessageCircle className="w-4 h-4" />
+                            ) : n.kind === 'join' || n.kind === 'full' ? (
+                              <Users className="w-4 h-4" />
+                            ) : (
+                              <Sparkles className="w-4 h-4" />
+                            )}
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <p className="text-xs font-extrabold text-[#064E3B] truncate">
+                                {n.title}
+                              </p>
+                              {!n.read && (
+                                <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+                              )}
+                            </div>
+                            <p className="text-xs text-slate-600 leading-snug mt-0.5 line-clamp-2">
+                              {n.body}
+                            </p>
+                            <span className="block text-[10px] font-semibold text-slate-400 mt-1">
+                              {formatRelativeMessageTime(n.createdAt)}
+                            </span>
+                          </div>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Account / Auth Switcher Pill */}
             <button
               type="button"
-              onClick={() => setActiveTab('profile')}
-              className={`flex items-center gap-2 p-1 rounded-full transition-all min-h-[44px] min-w-[44px] justify-center ${
-                activeTab === 'profile'
-                  ? 'ring-2 ring-emerald-500 ring-offset-1'
-                  : 'hover:opacity-90'
-              }`}
-              title={`Profilul meu (${currentUser.name})`}
-              aria-label="Profilul meu"
+              onClick={openAuthModal}
+              className="min-h-[44px] pl-1.5 pr-2.5 py-1 rounded-2xl border border-slate-200 hover:border-emerald-300 bg-white hover:bg-[#ECFDF5]/60 inline-flex items-center gap-2 transition-all"
+              title={`Cont activ: ${currentUser.name} — apasă pentru autentificare / schimbare cont`}
             >
-              <Avatar
-                name={currentUser.name}
-                color={currentUser.avatarColor}
-                size="sm"
-              />
+              <div className="relative">
+                <Avatar
+                  name={currentUser.name}
+                  color={currentUser.avatarColor}
+                  size="sm"
+                />
+                <span
+                  className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-white ${
+                    isSupabaseCloudActive ? 'bg-[#84CC16]' : 'bg-emerald-500'
+                  }`}
+                />
+              </div>
+              <span className="hidden sm:block text-xs font-extrabold text-[#064E3B] max-w-[105px] truncate">
+                {isSupabaseCloudActive && !isCloudAuthenticated
+                  ? 'Intră în cont'
+                  : currentUser.name.split(' ')[0]}
+              </span>
+              <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
             </button>
           </div>
         </div>

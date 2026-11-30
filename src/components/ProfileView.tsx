@@ -12,8 +12,17 @@ import {
   Plus,
   AlertCircle,
   HeartHandshake,
+  CalendarPlus,
+  Download,
+  Users,
+  Wallet,
+  ExternalLink,
 } from 'lucide-react';
 import { useSportly } from '../context/SportlyContext';
+import {
+  buildGoogleCalendarUrl,
+  downloadMatchIcsFile,
+} from '../utils/calendarExport';
 import type {
   AvatarColor,
   PlayerSportSkill,
@@ -27,9 +36,11 @@ import {
   SPORT_CATEGORIES,
   SPORT_CONFIG,
   TIMISOARA_NEIGHBORHOODS,
+  buildRevolutPayUrl,
   formatMatchDateTime,
   formatRON,
   calculateCostPerPlayer,
+  normalizeRevolutTag,
 } from '../utils/sportConfig';
 import { Avatar } from './Avatar';
 
@@ -38,10 +49,13 @@ export const ProfileView: React.FC = () => {
     currentUser,
     currentUserId,
     matches,
+    venues,
     updateCurrentUserProfile,
     openMatchDetails,
+    openAuthModal,
     setActiveTab,
     resetDemoData,
+    addToast,
   } = useSportly();
 
   const [isEditing, setIsEditing] = useState<boolean>(false);
@@ -64,6 +78,9 @@ export const ProfileView: React.FC = () => {
     currentUser.availability
   );
   const [vibeTag, setVibeTag] = useState<string>(currentUser.vibeTag);
+  const [revolutTag, setRevolutTag] = useState<string>(
+    currentUser.revolutTag || ''
+  );
   const [preferredSports, setPreferredSports] = useState<PlayerSportSkill[]>(
     currentUser.preferredSports
   );
@@ -77,6 +94,7 @@ export const ProfileView: React.FC = () => {
     setBio(currentUser.bio);
     setAvailability(currentUser.availability);
     setVibeTag(currentUser.vibeTag);
+    setRevolutTag(currentUser.revolutTag || '');
     setPreferredSports(structuredClone(currentUser.preferredSports));
     setFormError('');
     setIsEditing(true);
@@ -130,6 +148,7 @@ export const ProfileView: React.FC = () => {
       availability:
         availability.trim() || 'În cursul săptămânii după 18:00 & Weekend',
       vibeTag: vibeTag.trim() || 'Fair-play & voie bună',
+      revolutTag: normalizeRevolutTag(revolutTag) || undefined,
       preferredSports,
       favoriteSport:
         preferredSports[0]?.customLabel || preferredSports[0]?.sport || 'Sport',
@@ -163,55 +182,74 @@ export const ProfileView: React.FC = () => {
     <div className="max-w-4xl mx-auto px-4 sm:px-6 pt-5 pb-28 md:pb-14 space-y-6">
       {/* Profile Hero Header Card */}
       <section className="bg-white rounded-3xl border border-slate-200/90 shadow-sport overflow-hidden">
-        <div className="h-24 sm:h-28 bg-gradient-to-r from-[#064E3B] via-emerald-700 to-[#10B981] relative">
+        <div className="relative overflow-hidden bg-gradient-to-br from-[#064E3B] via-emerald-800 to-[#10B981] px-5 sm:px-7 py-6 sm:py-7 text-white">
           <div
             aria-hidden="true"
-            className="absolute right-8 -top-6 w-32 h-32 rounded-full bg-[#84CC16]/25 blur-xl"
+            className="pointer-events-none absolute -right-10 -top-10 w-44 h-44 rounded-full bg-[#84CC16]/25 blur-2xl"
           />
-        </div>
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute right-28 -bottom-14 w-36 h-36 rounded-full bg-emerald-300/15 blur-2xl"
+          />
 
-        <div className="px-5 sm:px-7 pb-6">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 -mt-10 sm:-mt-12 mb-5">
-            <div className="flex items-end gap-4">
+          <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-4 min-w-0">
               <Avatar
                 name={isEditing ? name || 'TM' : currentUser.name}
                 color={isEditing ? avatarColor : currentUser.avatarColor}
                 size="xl"
-                className="ring-4 ring-white shadow-md"
+                className="ring-4 ring-white/90 shadow-lg shrink-0"
               />
-              <div className="pb-1">
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-[#ECFDF5] text-[#064E3B] border border-emerald-200 mb-1">
-                  <HeartHandshake className="w-3 h-3 text-emerald-600" />
-                  {currentUser.vibeTag}
+              <div className="min-w-0">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-white/15 backdrop-blur-sm text-lime-200 border border-white/25 mb-1.5">
+                  <HeartHandshake className="w-3.5 h-3.5 text-[#84CC16] shrink-0" />
+                  <span className="truncate">
+                    {isEditing ? vibeTag || currentUser.vibeTag : currentUser.vibeTag}
+                  </span>
                 </span>
-                <h1 className="text-xl sm:text-2xl font-extrabold text-[#064E3B] leading-tight">
-                  {currentUser.name}, {currentUser.age} ani
+                <h1 className="text-xl sm:text-2xl font-extrabold text-white leading-tight break-words">
+                  {isEditing ? name || currentUser.name : currentUser.name},{' '}
+                  {isEditing ? ageInput || currentUser.age : currentUser.age} ani
                 </h1>
-                <p className="text-xs sm:text-sm font-semibold text-slate-600 flex items-center gap-1 mt-0.5">
-                  <MapPin className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                  <span>{currentUser.neighborhood}, Timișoara</span>
+                <p className="text-xs sm:text-sm font-semibold text-emerald-100 flex items-center gap-1.5 mt-1">
+                  <MapPin className="w-3.5 h-3.5 text-[#84CC16] shrink-0" />
+                  <span className="truncate">
+                    {isEditing ? neighborhood : currentUser.neighborhood}, Timișoara
+                  </span>
                 </p>
               </div>
             </div>
 
             {!isEditing && (
-              <button
-                type="button"
-                onClick={startEditing}
-                className="self-start sm:self-auto min-h-[44px] px-4 py-2.5 rounded-xl bg-[#ECFDF5] hover:bg-emerald-100 text-[#064E3B] border border-emerald-300 font-extrabold text-xs sm:text-sm inline-flex items-center gap-2 transition-colors"
-              >
-                <Edit3 className="w-4 h-4 text-emerald-700" />
-                <span>Editează Profilul</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-2 self-start sm:self-center shrink-0">
+                <button
+                  type="button"
+                  onClick={openAuthModal}
+                  className="min-h-[44px] px-3.5 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white border border-white/25 font-bold text-xs sm:text-sm inline-flex items-center gap-1.5 transition-colors"
+                >
+                  <Users className="w-4 h-4 text-[#84CC16]" />
+                  <span>Cont / Multi-User</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={startEditing}
+                  className="min-h-[44px] px-4 py-2.5 rounded-xl bg-white hover:bg-[#ECFDF5] text-[#064E3B] font-extrabold text-xs sm:text-sm inline-flex items-center gap-2 shadow-sm transition-colors"
+                >
+                  <Edit3 className="w-4 h-4 text-emerald-700" />
+                  <span>Editează Profilul</span>
+                </button>
+              </div>
             )}
           </div>
+        </div>
 
+        <div className="px-5 sm:px-7 py-6">
           {isEditing ? (
             /* Interactive Edit Profile Form */
             <form
               onSubmit={handleSaveProfile}
               noValidate
-              className="pt-4 border-t border-slate-100 space-y-5"
+              className="space-y-5"
             >
               {formError && (
                 <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold flex items-center gap-2">
@@ -333,6 +371,31 @@ export const ProfileView: React.FC = () => {
                 </div>
               </div>
 
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1.5">
+                  <Wallet className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>
+                    Revolut @revtag pentru împărțirea costului la teren (opțional)
+                  </span>
+                </label>
+                <div className="relative">
+                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-extrabold text-slate-400">
+                    revolut.me/
+                  </span>
+                  <input
+                    type="text"
+                    value={revolutTag}
+                    onChange={(e) => setRevolutTag(e.target.value)}
+                    placeholder="alexmunteanu"
+                    className="w-full min-h-[44px] pl-24 pr-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  />
+                </div>
+                <p className="text-[11px] text-slate-500 mt-1">
+                  Când organizezi un meci cu plată, colegii pot trimite suma
+                  exactă per jucător cu un singur click.
+                </p>
+              </div>
+
               {/* Interactive Sports & Skill Selector */}
               <div>
                 <label className="block text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-2">
@@ -420,7 +483,7 @@ export const ProfileView: React.FC = () => {
             </form>
           ) : (
             /* Read-Only Rich Profile Details */
-            <div className="space-y-6 pt-2 border-t border-slate-100">
+            <div className="space-y-6">
               {/* Quick Stats Row */}
               <div className="grid grid-cols-3 gap-3">
                 <div className="p-3.5 rounded-2xl bg-[#F8FAFC] border border-slate-200/80 text-center">
@@ -490,16 +553,49 @@ export const ProfileView: React.FC = () => {
                 </div>
               </div>
 
-              {/* Disponibilitate */}
-              <div className="p-4 rounded-2xl bg-[#ECFDF5]/60 border border-emerald-200/80 flex items-start gap-3">
-                <Clock className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5" />
-                <div>
-                  <h2 className="text-xs font-extrabold uppercase tracking-wider text-emerald-900">
-                    Disponibilitate &amp; Preferințe
-                  </h2>
-                  <p className="text-sm font-semibold text-[#064E3B] mt-0.5">
-                    {currentUser.availability}
-                  </p>
+              {/* Disponibilitate & Revolut */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="p-4 rounded-2xl bg-[#ECFDF5]/60 border border-emerald-200/80 flex items-start gap-3">
+                  <Clock className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5" />
+                  <div>
+                    <h2 className="text-xs font-extrabold uppercase tracking-wider text-emerald-900">
+                      Disponibilitate &amp; Preferințe
+                    </h2>
+                    <p className="text-sm font-semibold text-[#064E3B] mt-0.5">
+                      {currentUser.availability}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="p-4 rounded-2xl bg-[#F8FAFC] border border-slate-200/90 flex items-start justify-between gap-3">
+                  <div className="flex items-start gap-3 min-w-0">
+                    <Wallet className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+                    <div className="min-w-0">
+                      <h2 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
+                        Revolut Split Teren
+                      </h2>
+                      {currentUser.revolutTag ? (
+                        <p className="text-sm font-extrabold text-[#064E3B] mt-0.5 truncate">
+                          @{normalizeRevolutTag(currentUser.revolutTag)}
+                        </p>
+                      ) : (
+                        <p className="text-xs text-slate-500 mt-0.5">
+                          Nesetat — adaugă-l din „Editează Profilul”
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                  {buildRevolutPayUrl(currentUser.revolutTag) && (
+                    <a
+                      href={buildRevolutPayUrl(currentUser.revolutTag)!}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="min-h-[36px] px-2.5 py-1 rounded-xl bg-white hover:bg-[#ECFDF5] border border-emerald-200 text-xs font-extrabold text-emerald-700 inline-flex items-center gap-1 shrink-0 transition-colors"
+                    >
+                      <span>Link</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  )}
                 </div>
               </div>
             </div>
@@ -582,13 +678,21 @@ export const ProfileView: React.FC = () => {
                 Math.max(1, count)
               );
               const Icon = SPORT_CONFIG[match.sport].icon;
+              const matchVenue = venues.find((v) => v.id === match.venueId);
 
               return (
-                <button
+                <div
                   key={match.id}
-                  type="button"
+                  role="button"
+                  tabIndex={0}
                   onClick={() => openMatchDetails(match.id)}
-                  className="w-full p-4 rounded-2xl border border-slate-200 hover:border-emerald-300 bg-[#F8FAFC] hover:bg-[#ECFDF5]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-left transition-all group"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      openMatchDetails(match.id);
+                    }
+                  }}
+                  className="w-full p-4 rounded-2xl border border-slate-200 hover:border-emerald-300 bg-[#F8FAFC] hover:bg-[#ECFDF5]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-left transition-all group cursor-pointer"
                 >
                   <div className="flex items-start gap-3 min-w-0">
                     <div className="w-10 h-10 rounded-xl bg-white border border-slate-200 text-emerald-600 flex items-center justify-center shrink-0 mt-0.5">
@@ -626,10 +730,40 @@ export const ProfileView: React.FC = () => {
                     </div>
                   </div>
 
-                  <span className="text-xs font-extrabold text-emerald-700 shrink-0 self-end sm:self-center">
-                    Detalii meci →
-                  </span>
-                </button>
+                  <div className="flex flex-wrap items-center gap-1.5 shrink-0 self-end sm:self-center">
+                    <a
+                      href={buildGoogleCalendarUrl(match, matchVenue)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => e.stopPropagation()}
+                      title="Adaugă în Google Calendar"
+                      className="min-h-[36px] px-2.5 py-1 rounded-xl bg-white hover:bg-[#ECFDF5] text-[#064E3B] border border-emerald-200 text-[11px] font-extrabold inline-flex items-center gap-1 transition-colors"
+                    >
+                      <CalendarPlus className="w-3.5 h-3.5 text-emerald-600" />
+                      <span>GCal</span>
+                    </a>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        downloadMatchIcsFile(match, matchVenue);
+                        addToast(
+                          'Fișier .ics descărcat!',
+                          'Deschide-l pentru Apple Calendar / Outlook.',
+                          'success'
+                        );
+                      }}
+                      title="Descarcă .ics (Apple Calendar / Outlook)"
+                      className="min-h-[36px] px-2.5 py-1 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-bold inline-flex items-center gap-1 transition-colors"
+                    >
+                      <Download className="w-3.5 h-3.5 text-slate-500" />
+                      <span>.ics</span>
+                    </button>
+                    <span className="text-xs font-extrabold text-emerald-700 pl-1">
+                      Detalii →
+                    </span>
+                  </div>
+                </div>
               );
             })}
           </div>

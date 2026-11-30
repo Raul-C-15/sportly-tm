@@ -404,3 +404,79 @@ export function formatMatchDateTime(
 
   return `${dateISO}, ${time}`;
 }
+
+export function formatDistanceMeters(meters: number): string {
+  if (!Number.isFinite(meters) || meters < 0) return '';
+  if (meters < 950) {
+    return `${Math.max(20, Math.round(meters / 10) * 10)} m`;
+  }
+  const km = meters / 1000;
+  return `${km.toFixed(1).replace('.', ',')} km`;
+}
+
+export function formatRelativeMessageTime(timestamp: number): string {
+  const diffSec = Math.max(0, Math.floor((Date.now() - timestamp) / 1000));
+  if (diffSec < 45) return 'Chiar acum';
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `acum ${diffMin} min`;
+  const diffHours = Math.floor(diffMin / 60);
+  if (diffHours < 24) {
+    return diffHours === 1 ? 'acum o oră' : `acum ${diffHours} ore`;
+  }
+  const d = new Date(timestamp);
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  return `${d.getDate()} ${RO_MONTHS_SHORT[d.getMonth()]}, ${hh}:${mm}`;
+}
+
+export const SPORT_EQUIPMENT_PRESETS: Record<SportCategory, string[]> = {
+  'Fotbal Sintetic': [
+    'Minge fotbal mărimea 5',
+    'Set veste departajare',
+    'Pompă de minge cu ac',
+    'Mănuși portar',
+  ],
+  Baschet: ['Minge baschet outdoor', 'Pompă cu ac', 'Veste departajare'],
+  Padel: ['Tub mingi Padel presurizate', 'Paletă extra de împrumut'],
+  Tenis: ['Cutie mingi tenis noi', 'Rachetă de rezervă'],
+  'Ping Pong': ['Palete ping pong (2–4 buc.)', 'Cutie mingi 3 stele'],
+  Alergat: ['Apă / hidratare', 'Lumină frontală / vestă reflectorizantă'],
+  Bicicletă: [
+    'Lumini față + spate obligatorii',
+    'Pompă mini & cameră de rezervă',
+    'Cască ciclism',
+  ],
+  'Volei & Fitness': [
+    'Minge volei / beach volley',
+    'Benzi elastice calisthenics',
+    'Magneziu lichid / chingi',
+  ],
+};
+
+export const VENUE_COMMUNITY_STATUS_TAGS: string[] = [
+  'Gazon / suprafață excelentă',
+  'Plasă / porți intacte',
+  'Panou & inel intact',
+  'Fileu metalic intact',
+  'Nocturnă aprinsă până la 22:00',
+  'Iluminat până la 23:00',
+  'Suprafață uscată & curată',
+  'Ocupat des seara',
+  'Cișmea apă funcțională',
+  'Închiriere palete la recepție',
+];
+
+export function normalizeRevolutTag(raw?: string): string {
+  if (!raw) return '';
+  let cleaned = raw.trim();
+  cleaned = cleaned.replace(/^https?:\/\/(www\.)?revolut\.me\//i, '');
+  cleaned = cleaned.replace(/^@+/, '');
+  cleaned = cleaned.split(/[/?#\s]/)[0] || '';
+  return cleaned;
+}
+
+export function buildRevolutPayUrl(rawTag?: string): string | null {
+  const tag = normalizeRevolutTag(rawTag);
+  if (!tag) return null;
+  return `https://revolut.me/${encodeURIComponent(tag)}`;
+}

@@ -8,18 +8,30 @@ import {
   SlidersHorizontal,
   Users,
   X,
+  LocateFixed,
 } from 'lucide-react';
 import { useSportly } from '../context/SportlyContext';
-import type { CostFilter, SkillLevel, SportCategory } from '../types';
+import type { CostFilter, SkillLevel, SportCategory, Venue } from '../types';
 import {
+  NEIGHBORHOOD_COORDS,
   SKILL_LEVELS,
   SPORT_CATEGORIES,
   SPORT_CONFIG,
+  haversineMeters,
 } from '../utils/sportConfig';
 import { MatchCard } from './MatchCard';
 
 export const FeedView: React.FC = () => {
-  const { matches, venues, setActiveTab, feedResetSignal } = useSportly();
+  const {
+    matches,
+    venues,
+    setActiveTab,
+    feedResetSignal,
+    userLocation,
+    isLocatingUser,
+    requestUserLocation,
+    clearUserLocation,
+  } = useSportly();
 
   const [selectedSport, setSelectedSport] = useState<'Toate' | SportCategory>(
     'Toate'
@@ -39,6 +51,14 @@ export const FeedView: React.FC = () => {
     }
   }, [feedResetSignal]);
 
+  const venueById = useMemo(() => {
+    const map = new Map<string, Venue>();
+    for (const v of venues) {
+      map.set(v.id, v);
+    }
+    return map;
+  }, [venues]);
+
   const hasActiveFilters =
     selectedSport !== 'Toate' ||
     selectedSkill !== 'Toate nivelurile' ||
@@ -52,9 +72,9 @@ export const FeedView: React.FC = () => {
     setSearchQuery('');
   };
 
-  const filteredMatches = useMemo(() => {
+  const filteredMatchesWithDistance = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return matches.filter((match) => {
+    const filtered = matches.filter((match) => {
       if (selectedSport !== 'Toate' && match.sport !== selectedSport) {
         return false;
       }
@@ -78,7 +98,44 @@ export const FeedView: React.FC = () => {
       }
       return true;
     });
-  }, [matches, selectedSport, selectedSkill, selectedCost, searchQuery]);
+
+    const mapped = filtered.map((match) => {
+      if (!userLocation) {
+        return { match, distanceMeters: null as number | null };
+      }
+      const v = venueById.get(match.venueId);
+      const coords = v
+        ? { lat: v.lat, lng: v.lng }
+        : NEIGHBORHOOD_COORDS[match.neighborhood];
+      const distanceMeters = coords
+        ? haversineMeters(
+            userLocation.lat,
+            userLocation.lng,
+            coords.lat,
+            coords.lng
+          )
+        : null;
+      return { match, distanceMeters };
+    });
+
+    if (userLocation) {
+      mapped.sort(
+        (a, b) =>
+          (a.distanceMeters ?? Number.MAX_SAFE_INTEGER) -
+          (b.distanceMeters ?? Number.MAX_SAFE_INTEGER)
+      );
+    }
+
+    return mapped;
+  }, [
+    matches,
+    selectedSport,
+    selectedSkill,
+    selectedCost,
+    searchQuery,
+    userLocation,
+    venueById,
+  ]);
 
   const totalOpenSpots = useMemo(() => {
     return matches.reduce((sum, m) => {
@@ -117,8 +174,8 @@ export const FeedView: React.FC = () => {
             </h1>
             <p className="text-emerald-50/90 text-sm sm:text-base mt-2 leading-relaxed">
               Alătură-te meciurilor deschise de fotbal sintetic, baschet, padel,
-              tenis sau alergare, împarte automat costul terenului și cunoaște
-              coechipieri faini din orașul tău.
+              tenis sau alergare, împarte automat costul terenului și discută
+              direct în chatul meciului.
             </p>
           </div>
 
@@ -180,21 +237,46 @@ export const FeedView: React.FC = () => {
       >
         {/* Primary Horizontal Scrollable Sport Pills */}
         <div>
-          <div className="flex items-center justify-between gap-2 mb-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
             <span className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
               <SlidersHorizontal className="w-3.5 h-3.5 text-emerald-600" />
               Alege sportul
             </span>
-            {hasActiveFilters && (
+
+            <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={resetAllFilters}
-                className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 hover:text-[#064E3B] py-1 px-2 rounded-lg hover:bg-[#ECFDF5] transition-colors"
+                disabled={isLocatingUser}
+                onClick={() =>
+                  userLocation ? clearUserLocation() : requestUserLocation()
+                }
+                className={`min-h-[36px] px-3 py-1 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 border transition-all ${
+                  userLocation
+                    ? 'bg-sky-50 text-sky-900 border-sky-300'
+                    : 'bg-slate-50 hover:bg-[#ECFDF5] text-slate-700 hover:text-[#064E3B] border-slate-200'
+                }`}
               >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>Resetează filtrele</span>
+                <LocateFixed className="w-3.5 h-3.5 text-sky-600" />
+                <span>
+                  {isLocatingUser
+                    ? 'Se localizează...'
+                    : userLocation
+                    ? `Lângă mine: ${userLocation.label} ✕`
+                    : 'Sortează „Lângă mine”'}
+                </span>
               </button>
-            )}
+
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={resetAllFilters}
+                  className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 hover:text-[#064E3B] py-1 px-2 rounded-lg hover:bg-[#ECFDF5] transition-colors"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Resetează filtrele</span>
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 -mx-1 px-1">
@@ -324,16 +406,18 @@ export const FeedView: React.FC = () => {
         <h2 className="text-lg sm:text-xl font-extrabold text-[#064E3B] flex items-center gap-2">
           <span>Meciuri deschise în Timișoara</span>
           <span className="px-2.5 py-0.5 text-xs font-extrabold rounded-full bg-[#ECFDF5] text-emerald-800 border border-emerald-200">
-            {filteredMatches.length}
+            {filteredMatchesWithDistance.length}
           </span>
         </h2>
         <span className="text-xs text-slate-500 hidden sm:inline">
-          Apasă pe un card pentru adresă, reguli și lista jucătorilor
+          {userLocation
+            ? `Ordonate de la cel mai apropiat de ${userLocation.label}`
+            : 'Apasă pe un card pentru adresă, chat și lista jucătorilor'}
         </span>
       </div>
 
       {/* Matches Grid or Empty State */}
-      {filteredMatches.length === 0 ? (
+      {filteredMatchesWithDistance.length === 0 ? (
         <div className="bg-white rounded-3xl border border-dashed border-emerald-300 p-8 sm:p-12 text-center max-w-xl mx-auto my-6 shadow-sm">
           <div className="w-16 h-16 rounded-2xl bg-[#ECFDF5] border border-emerald-200 text-emerald-600 flex items-center justify-center mx-auto mb-4">
             <Users className="w-8 h-8" />
@@ -367,8 +451,12 @@ export const FeedView: React.FC = () => {
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {filteredMatches.map((match) => (
-            <MatchCard key={match.id} match={match} />
+          {filteredMatchesWithDistance.map(({ match, distanceMeters }) => (
+            <MatchCard
+              key={match.id}
+              match={match}
+              distanceMeters={distanceMeters}
+            />
           ))}
         </div>
       )}

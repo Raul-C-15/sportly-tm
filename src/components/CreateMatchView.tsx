@@ -12,6 +12,9 @@ import {
   Minus,
   Plus,
   Info,
+  Backpack,
+  Check,
+  X,
 } from 'lucide-react';
 import { useSportly } from '../context/SportlyContext';
 import type { SkillLevel, SportCategory } from '../types';
@@ -20,10 +23,12 @@ import {
   SKILL_STYLE,
   SPORT_CATEGORIES,
   SPORT_CONFIG,
+  SPORT_EQUIPMENT_PRESETS,
   TIMISOARA_NEIGHBORHOODS,
   calculateCostPerPlayer,
   formatRON,
   getRelativeOffsetISO,
+  normalizeRevolutTag,
 } from '../utils/sportConfig';
 
 const CUSTOM_VENUE_VALUE = '__custom__';
@@ -65,6 +70,7 @@ const QUICK_TITLE_SUGGESTIONS: Record<SportCategory, string[]> = {
 
 export const CreateMatchView: React.FC = () => {
   const {
+    currentUser,
     venues,
     prefilledVenueId,
     clearPrefilledVenue,
@@ -96,7 +102,20 @@ export const CreateMatchView: React.FC = () => {
   );
   const [skillLevel, setSkillLevel] = useState<SkillLevel>('Intermediar');
   const [hostNote, setHostNote] = useState<string>('');
+  const [revolutTag, setRevolutTag] = useState<string>(
+    currentUser.revolutTag || ''
+  );
+  const [equipmentLabels, setEquipmentLabels] = useState<string[]>(() =>
+    SPORT_EQUIPMENT_PRESETS['Fotbal Sintetic'].slice(0, 2)
+  );
+  const [customEqInput, setCustomEqInput] = useState<string>('');
   const [errors, setErrors] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    if (currentUser.revolutTag && !revolutTag) {
+      setRevolutTag(currentUser.revolutTag);
+    }
+  }, [currentUser.revolutTag, revolutTag]);
 
   // Apply prefilled venue when user clicked "Creează meci aici" from Map/Directory
   useEffect(() => {
@@ -110,6 +129,7 @@ export const CreateMatchView: React.FC = () => {
         const defaults = SPORT_CONFIG[primarySport];
         setTotalSpots(defaults.defaultSpots);
         setAlreadyIn(defaults.defaultAlreadyIn);
+        setEquipmentLabels(SPORT_EQUIPMENT_PRESETS[primarySport].slice(0, 2));
       }
       if (!found.isFree) {
         setTotalCostInput(String(found.hourlyRate));
@@ -142,6 +162,7 @@ export const CreateMatchView: React.FC = () => {
     const meta = SPORT_CONFIG[nextSport];
     setTotalSpots(meta.defaultSpots);
     setAlreadyIn(meta.defaultAlreadyIn);
+    setEquipmentLabels(SPORT_EQUIPMENT_PRESETS[nextSport].slice(0, 2));
 
     // If current venue doesn't support this sport, keep user's selection if custom, or suggest a matching venue
     if (
@@ -242,6 +263,21 @@ export const CreateMatchView: React.FC = () => {
     return Object.keys(nextErrors).length === 0;
   };
 
+  const toggleEquipmentPreset = (label: string) => {
+    setEquipmentLabels((prev) =>
+      prev.includes(label) ? prev.filter((item) => item !== label) : [...prev, label]
+    );
+  };
+
+  const handleAddCustomEquipment = () => {
+    const clean = customEqInput.trim();
+    if (!clean) return;
+    if (!equipmentLabels.some((item) => item.toLowerCase() === clean.toLowerCase())) {
+      setEquipmentLabels((prev) => [...prev, clean]);
+    }
+    setCustomEqInput('');
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!validateForm()) return;
@@ -262,6 +298,10 @@ export const CreateMatchView: React.FC = () => {
           : undefined,
       isFree: isFreeMatch,
       totalCost: isFreeMatch ? 0 : Math.round(parsedCost),
+      revolutTag: isFreeMatch
+        ? undefined
+        : normalizeRevolutTag(revolutTag) || undefined,
+      equipmentLabels,
       dateISO,
       time,
       totalSpots,
@@ -791,15 +831,119 @@ export const CreateMatchView: React.FC = () => {
                   <strong>{formatRON(pricePerPersonCurrent)} / persoană</strong>
                 </p>
               </div>
+
+              <div className="sm:col-span-12 rounded-2xl bg-[#F8FAFC] border border-slate-200 p-3.5">
+                <label
+                  htmlFor="revolut-tag-input"
+                  className="block text-xs font-extrabold text-[#064E3B] mb-1"
+                >
+                  Revolut @revtag pentru încasarea terenului (opțional)
+                </label>
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                  <div className="relative flex-1">
+                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-extrabold text-slate-400">
+                      revolut.me/
+                    </span>
+                    <input
+                      id="revolut-tag-input"
+                      type="text"
+                      value={revolutTag}
+                      onChange={(e) => setRevolutTag(e.target.value)}
+                      placeholder="alexmunteanu"
+                      className="w-full min-h-[42px] pl-24 pr-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    />
+                  </div>
+                  {normalizeRevolutTag(revolutTag) && (
+                    <span className="px-3 py-1.5 rounded-xl bg-[#ECFDF5] border border-emerald-200 text-xs font-extrabold text-emerald-800 shrink-0">
+                      @{normalizeRevolutTag(revolutTag)} activ ✓
+                    </span>
+                  )}
+                </div>
+                <p className="text-[11px] text-slate-500 mt-1">
+                  Colegii înscriși vor avea buton direct „Plătește pe Revolut” și
+                  vor putea bifa „Am achitat ✓”.
+                </p>
+              </div>
             </div>
           )}
         </div>
 
-        {/* 7. Skill Level Selector */}
+        {/* 7. Sport Equipment Checklist */}
+        <div className="pt-2 border-t border-slate-100 space-y-3">
+          <div>
+            <label className="block text-sm font-extrabold text-[#064E3B] flex items-center gap-1.5">
+              <Backpack className="w-4 h-4 text-emerald-600" />
+              <span>7. Checklist echipament necesar la meci</span>
+            </label>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Selectează ce aveți nevoie pe teren. Jucătorii înscriși vor putea
+              apăsa „Aduc eu ✓” pe pagina meciului.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            {Array.from(
+              new Set([...SPORT_EQUIPMENT_PRESETS[sport], ...equipmentLabels])
+            ).map((itemLabel) => {
+              const selected = equipmentLabels.includes(itemLabel);
+              const isCustomItem =
+                !SPORT_EQUIPMENT_PRESETS[sport].includes(itemLabel);
+              return (
+                <button
+                  key={itemLabel}
+                  type="button"
+                  onClick={() => toggleEquipmentPreset(itemLabel)}
+                  className={`min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 border transition-all ${
+                    selected
+                      ? 'bg-[#ECFDF5] text-[#064E3B] border-emerald-400 ring-1 ring-emerald-200'
+                      : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-white'
+                  }`}
+                >
+                  {selected ? (
+                    <Check className="w-3.5 h-3.5 text-emerald-600 stroke-[2.75]" />
+                  ) : (
+                    <Plus className="w-3.5 h-3.5 text-slate-400" />
+                  )}
+                  <span>{itemLabel}</span>
+                  {isCustomItem && selected && (
+                    <X className="w-3 h-3 text-slate-400 ml-0.5" />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex items-center gap-2 max-w-md">
+            <input
+              type="text"
+              maxLength={60}
+              value={customEqInput}
+              onChange={(e) => setCustomEqInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  handleAddCustomEquipment();
+                }
+              }}
+              placeholder="Adaugă alt articol (ex: Conuri, Cronometru)..."
+              className="flex-1 min-h-[42px] px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white text-xs sm:text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            />
+            <button
+              type="button"
+              onClick={handleAddCustomEquipment}
+              className="min-h-[42px] px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-[#ECFDF5] text-[#064E3B] border border-slate-200 text-xs font-extrabold inline-flex items-center gap-1 shrink-0 transition-colors"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Adaugă</span>
+            </button>
+          </div>
+        </div>
+
+        {/* 8. Skill Level Selector */}
         <div className="pt-2 border-t border-slate-100">
           <label className="block text-sm font-extrabold text-[#064E3B] mb-2.5 flex items-center gap-1.5">
             <Award className="w-4 h-4 text-emerald-600" />
-            <span>7. Nivelul de joc recomandat</span>
+            <span>8. Nivelul de joc recomandat</span>
           </label>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">

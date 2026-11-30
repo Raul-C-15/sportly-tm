@@ -17,6 +17,8 @@ export type CostFilter = 'Toate' | 'Gratis' | 'Cu plată';
 
 export type VenueCostFilter = 'all' | 'free' | 'paid';
 
+export type CrowdLevel = 'Liber / Lejer' | 'Moderat' | 'Aglomerat seara';
+
 export type AvatarColor =
   | 'emerald'
   | 'teal'
@@ -37,6 +39,8 @@ export interface PlayerSportSkill {
 
 export interface PlayerProfile {
   id: string;
+  email?: string;
+  revolutTag?: string;
   name: string;
   age: number;
   neighborhood: string;
@@ -47,6 +51,28 @@ export interface PlayerProfile {
   vibeTag: string;
   matchesPlayedBase: number;
   favoriteSport: string;
+}
+
+export interface AppNotification {
+  id: string;
+  title: string;
+  body: string;
+  matchId?: string;
+  openChat?: boolean;
+  read: boolean;
+  createdAt: number;
+  kind: 'join' | 'full' | 'spot_open' | 'chat' | 'calendar' | 'system';
+}
+
+export interface VenueStatusReport {
+  id: string;
+  venueId: string;
+  userId: string;
+  authorName: string;
+  statusTags: string[];
+  crowdLevel: CrowdLevel;
+  note: string;
+  createdAt: number;
 }
 
 export interface Venue {
@@ -74,6 +100,22 @@ export interface Venue {
   osmId?: string;
 }
 
+export interface MatchMessage {
+  id: string;
+  senderId: string;
+  text: string;
+  createdAt: number;
+}
+
+export interface EquipmentItem {
+  id: string;
+  matchId: string;
+  label: string;
+  claimedByUserId?: string;
+  claimedByName?: string;
+  createdAt: number;
+}
+
 export interface Match {
   id: string;
   sport: SportCategory;
@@ -86,15 +128,39 @@ export interface Match {
   address: string;
   isFree: boolean;
   totalCost: number;
+  revolutTag?: string;
   dateISO: string;
   time: string;
   displayDayHint?: string;
   totalSpots: number;
   hostId: string;
   playerIds: string[];
+  paidPlayerIds?: string[];
   guestFriendsCount: number;
   hostNote: string;
+  equipment?: EquipmentItem[];
+  messages?: MatchMessage[];
   createdAt: number;
+}
+
+export interface UpdateMatchInput {
+  title: string;
+  skillLevel: SkillLevel;
+  dateISO: string;
+  time: string;
+  totalSpots: number;
+  guestFriendsCount: number;
+  isFree: boolean;
+  totalCost: number;
+  revolutTag?: string;
+  hostNote: string;
+}
+
+export interface UserGeoLocation {
+  lat: number;
+  lng: number;
+  label: string;
+  isFallbackNeighborhood?: boolean;
 }
 
 export interface CustomPinDraft {
@@ -119,6 +185,8 @@ export interface CreateMatchInput {
   };
   isFree: boolean;
   totalCost: number;
+  revolutTag?: string;
+  equipmentLabels?: string[];
   dateISO: string;
   time: string;
   totalSpots: number;
@@ -138,5 +206,6 @@ export interface SportlyPersistedState {
   currentUserId: string;
   users: Record<string, PlayerProfile>;
   venues: Venue[];
+  venueReports?: VenueStatusReport[];
   matches: Match[];
 }

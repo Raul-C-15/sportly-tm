@@ -3,6 +3,7 @@ import type {
   PlayerProfile,
   SportlyPersistedState,
   Venue,
+  VenueStatusReport,
 } from '../types';
 import { getRelativeOffsetISO } from '../utils/sportConfig';
 import {
@@ -15,6 +16,7 @@ export const CURRENT_USER_ID = 'user-alex';
 export const INITIAL_USERS: Record<string, PlayerProfile> = {
   'user-alex': {
     id: 'user-alex',
+    revolutTag: 'alexmunteanu_tm',
     name: 'Alexandru Munteanu',
     age: 27,
     neighborhood: 'Complex Studențesc',
@@ -33,6 +35,7 @@ export const INITIAL_USERS: Record<string, PlayerProfile> = {
   },
   'user-radu': {
     id: 'user-radu',
+    revolutTag: 'radupopescu_tm',
     name: 'Radu Popescu',
     age: 29,
     neighborhood: 'Zona Stadion / Podeanu',
@@ -228,6 +231,8 @@ export function createInitialMatches(): Match[] {
   const inThreeDaysISO = getRelativeOffsetISO(3);
   const inFourDaysISO = getRelativeOffsetISO(4);
 
+  const now = Date.now();
+
   return [
     {
       id: 'match-upt-fotbal-5v5',
@@ -257,7 +262,63 @@ export function createInitialMatches(): Match[] {
       guestFriendsCount: 0,
       hostNote:
         'Aduc eu mingea Select și veste de departajare. Luați tricou alb și negru + ghete fără crampoane metalice. Plata pe Revolut sau cash la teren!',
-      createdAt: Date.now() - 1000 * 60 * 35,
+      messages: [
+        {
+          id: 'msg-upt-1',
+          senderId: 'user-radu',
+          text: 'Salutare! Terenul 2 (cel de lângă intrarea Podeanu) e rezervat de la 20:00. Ne strângem la 19:50.',
+          createdAt: now - 1000 * 60 * 28,
+        },
+        {
+          id: 'msg-upt-2',
+          senderId: 'user-cristi',
+          text: 'Perfect, vin în poartă cu mănușile! Aduc și o pompă de minge în rucsac.',
+          createdAt: now - 1000 * 60 * 14,
+        },
+      ],
+      createdAt: now - 1000 * 60 * 35,
+    },
+    {
+      id: 'match-alex-banusport-fotbal',
+      sport: 'Fotbal Sintetic',
+      skillLevel: 'Intermediar',
+      title: 'Miuță de seară 5v5 la BanuSport – joc pasat & fair-play',
+      venueId: 'venue-banusport',
+      venueName: 'Complex BanuSport – Fotbal Sintetic & Tenis',
+      neighborhood: 'Zona Stadion / Podeanu',
+      address: 'Aleea FC Ripensia nr. 33, Timișoara',
+      isFree: false,
+      totalCost: 190,
+      dateISO: tomorrowISO,
+      time: '20:30',
+      totalSpots: 10,
+      hostId: 'user-alex',
+      playerIds: [
+        'user-alex',
+        'user-radu',
+        'user-tudor',
+        'user-bogdan',
+        'user-sorin',
+        'user-vlad',
+      ],
+      guestFriendsCount: 1,
+      hostNote:
+        'Meci organizat de gașca din Complex — ritm fain, zero intrări dure. După meci rămânem la o limonadă/bere pe terasa BanuSport!',
+      messages: [
+        {
+          id: 'msg-banu-1',
+          senderId: 'user-alex',
+          text: 'Salut băieți! Mai avem 3 locuri libere pentru mâine seară, dați share dacă mai știți pe cineva serios.',
+          createdAt: now - 1000 * 60 * 42,
+        },
+        {
+          id: 'msg-banu-2',
+          senderId: 'user-tudor',
+          text: 'Prezent! Aduc eu vestele portocalii.',
+          createdAt: now - 1000 * 60 * 19,
+        },
+      ],
+      createdAt: now - 1000 * 60 * 50,
     },
     {
       id: 'match-upt-mecanica-baschet',
@@ -278,7 +339,15 @@ export function createInitialMatches(): Match[] {
       guestFriendsCount: 0,
       hostNote:
         'Jucăm 3x3 lejer pe tartanul de lângă Mecanică / Știința până la 21 de puncte, fără faulturi dure. Aduc minge Wilson outdoor!',
-      createdAt: Date.now() - 1000 * 60 * 75,
+      messages: [
+        {
+          id: 'msg-bask-1',
+          senderId: 'user-vlad',
+          text: 'Tartanul e uscat și super bun azi, ajung pe la 18:20 la panou!',
+          createdAt: now - 1000 * 60 * 32,
+        },
+      ],
+      createdAt: now - 1000 * 60 * 75,
     },
     {
       id: 'match-padurice-ping-pong',
@@ -299,7 +368,15 @@ export function createInitialMatches(): Match[] {
       guestFriendsCount: 0,
       hostNote:
         'Am eu 4 palete bune Butterfly și mingi 3 stele, deci puteți veni și fără echipament! Ne vedem direct la cele 3 mese de ping pong din Parcul Pădurice.',
-      createdAt: Date.now() - 1000 * 60 * 110,
+      messages: [
+        {
+          id: 'msg-pp-1',
+          senderId: 'user-andreea',
+          text: 'Abia aștept! Aduc și eu o cutie nouă de mingi portocalii.',
+          createdAt: now - 1000 * 60 * 48,
+        },
+      ],
+      createdAt: now - 1000 * 60 * 110,
     },
     {
       id: 'match-padel-center-dublu',
@@ -320,7 +397,15 @@ export function createInitialMatches(): Match[] {
       guestFriendsCount: 0,
       hostNote:
         'Avem teren rezervat la Padel Center pe Circumvalațiunii nr. 4 și mai căutăm al 4-lea coechipier! Paleta se poate închiria direct de la recepție.',
-      createdAt: Date.now() - 1000 * 60 * 160,
+      messages: [
+        {
+          id: 'msg-padel-1',
+          senderId: 'user-elena',
+          text: 'Rezervarea este pe terenul indoor 3, pe numele Andreea Ionescu!',
+          createdAt: now - 1000 * 60 * 90,
+        },
+      ],
+      createdAt: now - 1000 * 60 * 160,
     },
     {
       id: 'match-bega-bicicleta-seara',
@@ -341,7 +426,8 @@ export function createInitialMatches(): Match[] {
       guestFriendsCount: 0,
       hostNote:
         'Plecăm din Parcul Alpinet (lângă Podul Mihai Viteazu) pe pista Begăi într-un ritm lejer de grup (20–22 km/h). Nu uitați luminile față/spate!',
-      createdAt: Date.now() - 1000 * 60 * 210,
+      messages: [],
+      createdAt: now - 1000 * 60 * 210,
     },
     {
       id: 'match-complex-calisthenics-volei',
@@ -362,7 +448,8 @@ export function createInitialMatches(): Match[] {
       guestFriendsCount: 0,
       hostNote:
         'Facem o încălzire de 10 minute, apoi un antrenament prietenos la bare/paralele adaptat pentru orice nivel. Aduc benzi elastice de ajutor!',
-      createdAt: Date.now() - 1000 * 60 * 260,
+      messages: [],
+      createdAt: now - 1000 * 60 * 260,
     },
     {
       id: 'match-tivoli-tenis-weekend',
@@ -384,7 +471,8 @@ export function createInitialMatches(): Match[] {
       guestFriendsCount: 0,
       hostNote:
         'Căutăm încă doi parteneri de nivel mediu-avansat pentru un dublu matinal pe zgură la CS Tivoli (Str. Ghirodei 32). Pun la bătaie mingi noi Dunlop Fort!',
-      createdAt: Date.now() - 1000 * 60 * 320,
+      messages: [],
+      createdAt: now - 1000 * 60 * 320,
     },
     {
       id: 'match-padurea-verde-alergat',
@@ -412,13 +500,59 @@ export function createInitialMatches(): Match[] {
       guestFriendsCount: 0,
       hostNote:
         'Ne vedem la intrarea de lângă Muzeul Satului Bănățean și alergăm o buclă umbrită de 6 km în ritm conversațional (~6:00 min/km). Oricine e binevenit!',
-      createdAt: Date.now() - 1000 * 60 * 410,
+      messages: [],
+      createdAt: now - 1000 * 60 * 410,
     },
   ];
 }
 
-export const STORAGE_KEY = 'sportlytm_state_v4';
-export const STATE_VERSION = 4;
+export const INITIAL_VENUE_REPORTS: VenueStatusReport[] = [
+  {
+    id: 'rep-baza2-1',
+    venueId: 'venue-baza2-upt',
+    userId: 'user-radu',
+    authorName: 'Radu Popescu',
+    statusTags: [
+      'Nocturnă aprinsă până la 22:00',
+      'Gazon / suprafață excelentă',
+      'Plasă / porți intacte',
+    ],
+    crowdLevel: 'Aglomerat seara',
+    note: 'Terenurile 1 și 2 au gazon schimbat recent și nocturna LED bate super bine.',
+    createdAt: Date.now() - 1000 * 60 * 180,
+  },
+  {
+    id: 'rep-mecanica-1',
+    venueId: 'venue-baza1-upt-baschet',
+    userId: 'user-vlad',
+    authorName: 'Vlad Toma',
+    statusTags: [
+      'Panou & inel intact',
+      'Suprafață uscată & curată',
+      'Iluminat seara',
+    ],
+    crowdLevel: 'Moderat',
+    note: 'Plasa de lanț la ambele inele e întreagă și tartanul are aderență bună.',
+    createdAt: Date.now() - 1000 * 60 * 120,
+  },
+  {
+    id: 'rep-padurice-1',
+    venueId: 'venue-parcul-padurice',
+    userId: 'user-diana',
+    authorName: 'Diana Moldovan',
+    statusTags: [
+      'Fileu metalic intact',
+      'Iluminat până la 23:00',
+      'Cișmea apă funcțională',
+    ],
+    crowdLevel: 'Aglomerat seara',
+    note: 'Toate cele 3 mese sunt în stare foarte bună, după 18:30 se joacă intens!',
+    createdAt: Date.now() - 1000 * 60 * 300,
+  },
+];
+
+export const STORAGE_KEY = 'sportlytm_state_v6';
+export const STATE_VERSION = 6;
 
 export function buildInitialState(): SportlyPersistedState {
   return {
@@ -426,6 +560,7 @@ export function buildInitialState(): SportlyPersistedState {
     currentUserId: CURRENT_USER_ID,
     users: structuredClone(INITIAL_USERS),
     venues: structuredClone(INITIAL_ALL_VENUES),
+    venueReports: structuredClone(INITIAL_VENUE_REPORTS),
     matches: createInitialMatches(),
   };
 }

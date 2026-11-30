@@ -15,11 +15,16 @@
 - **Open Matches Lobby (*Feed Meciuri Deschise*):**
   - Filter pickup games across **8 sports & activities** (*Fotbal Sintetic*, *Baschet*, *Padel*, *Tenis*, *Ping Pong*, *Alergat*, *Bicicletă*, *Volei & Fitness*), skill level (*Relaxat / Începător*, *Intermediar*, *Competitiv*), cost (*Gratis* vs. *Cu plată*), or live text search.
   - Visual player slot progress bars, clickable initial-based avatar stacks, and friendly empty states with one-click filter reset.
-  - **Automatic Cost Split Calculator:** Dynamically computes and updates the per-player court fee as players join or leave a match.
+  - **Automatic Cost Split & Revolut Integration:** Dynamically computes and updates the per-player court fee as players join or leave, generates direct `revolut.me/@tag` payment links, copies exact per-player RON amounts, and lets participants mark **„Am achitat ✓”** live on the match roster.
+  - **Interactive Sport Equipment Checklist:** Organizers and players can list needed gear (*Minge fotbal*, *Set veste*, *Mingi padel*, *Palete rezervă*, etc.) and claim items in real time (**„Aduc eu ✓”**).
+  - **Live Match Lobby Chat & Host Controls:** Built-in per-match chat with quick-reply presets, organizer edit/cancel match controls, and one-tap **WhatsApp / Deep-Link (`?match=...`)** invite sharing.
+  - **Near-Me Distance Sorting (*Lângă mine*):** Detects browser GPS (with automatic profile-neighborhood fallback) to display real distances (`m` / `km`) and sort matches and courts nearest-first.
   - Instant one-tap **Join / Leave** (*Alătură-te* / *Înscris ✓ • Retrage-te*) workflow with toast notifications and full match details drawer.
 - **Interactive Timișoara Court Map & Directory (*Harta Terenurilor*):**
   - Pre-loaded with **215+ satellite-verified sports locations across Timișoara** (combining 38 flagship sports bases, padel/tennis clubs, parks, and cycling trails with real OpenStreetMap court polygons) plus live **Overpass API** sync (*Reîncarcă din hartă*).
+  - **Smart Zone Clustering & Active Match Badges:** Automatically groups dense city-wide pins into zone clusters at low zoom (`zoom < 14`), highlights courts hosting active open matches, and expands into individual `32×32` (`[16, 16]`) pins on click or zoom.
   - Switch between **Street Map** (*Hartă Stradală* — OpenStreetMap) and **Satellite View** (*Satelit* — Esri World Imagery) up to zoom level 20, or click **+ Adaugă teren nou** to drop a pin directly on any court and save it permanently.
+  - **Community-Confirmed Court Status (*Status teren comunitate*):** Players can verify and publish live field reports on any Timișoara court (net/hoop condition, floodlight hours, dry surface, evening crowd level) synced across all users.
   - Zero-drift custom `32×32` circular `L.divIcon` pins (`iconAnchor: [16, 16]`) color-coded for **Free Public Courts** (Lime Green) and **Paid Rental Bases** (Dark Emerald Green).
 - **Create a Match (*Creează un Meci*):**
   - Visual sport selector, quick title suggestions, Timișoara venue selector (with automatic *Gratis* / *Cu plată* detection + custom neighborhood venue creator), date/time pickers, player capacity steppers, and a live per-person cost preview.
@@ -27,8 +32,10 @@
 - **Rich Player Profiles (*Profilul Meu & Profiluri Jucători*):**
   - Editable personal profile with customizable initial-based avatar colors, Timișoara neighborhood, bio, per-sport skill badges, availability preferences, and *Meciurile mele* tracker.
   - Click any player's avatar or row on a match card to inspect their public player preview modal before joining a game.
-- **Persistent State (`localStorage`):**
-  - Centralized React Context synchronized with versioned `localStorage` (`sportlytm_state_v1`) so created matches, joined games, custom venues, and profile edits persist across browser refreshes, complete with a one-click demo data reset option in Profile settings.
+- **Multi-User Real-Time Sync, Auth & Notifications:**
+  - Dual-engine persistence: **Supabase Cloud** (`@supabase/supabase-js` + PostgreSQL RLS + Realtime subscriptions via `supabase/schema.sql`) when configured, plus instant **Cross-Tab Multi-User Sync** (`BroadcastChannel` + `localStorage`) out of the box with zero configuration required.
+  - Built-in **Auth & Account Switcher** (`AuthModal.tsx`): Email/Password, Magic Link, Google OAuth, new player registration, and instant per-tab player switching for multi-tab live testing.
+  - **Live Notification Bell & Calendar Export:** Real-time alerts when spots fill up, open up, or receive chat messages, plus one-click **Google Calendar** and **RFC-5545 `.ics`** downloads (with 45-minute reminders).
 
 ---
 
@@ -116,6 +123,18 @@ sportlytm/
    ```bash
    npm run preview
    ```
+
+---
+
+## Deploying Online (Vercel / Netlify)
+
+SportlyTM includes SPA rewrite rules (`vercel.json` and `public/_redirects`) and code-split vendor chunks out of the box:
+
+1. Import `https://github.com/Raul-C-15/sportly-tm` into **Vercel** (or **Netlify**).
+2. Add the two Supabase environment variables in your project settings (matching `.env.example`):
+   - `VITE_SUPABASE_URL`
+   - `VITE_SUPABASE_ANON_KEY`
+3. Deploy — Vite automatically builds `dist/` and enables real-time multi-user matches, chat, equipment checklists, Revolut cost splits, and `?match=<id>` WhatsApp share links.
 
 ---
 

@@ -9,6 +9,7 @@ import { CreateMatchView } from './components/CreateMatchView';
 import { ProfileView } from './components/ProfileView';
 import { MatchDetailsModal } from './components/MatchDetailsModal';
 import { PlayerProfileModal } from './components/PlayerProfileModal';
+import { AuthModal } from './components/AuthModal';
 
 const SportlyAppShell: React.FC = () => {
   const { activeTab, setActiveTab } = useSportly();
@@ -69,9 +70,10 @@ const SportlyAppShell: React.FC = () => {
         </div>
       </footer>
 
-      {/* Global Layered Modals (z-50 and z-[55]) */}
+      {/* Global Layered Modals (z-50 to z-[60]) */}
       <MatchDetailsModal />
       <PlayerProfileModal />
+      <AuthModal />
     </div>
   );
 };

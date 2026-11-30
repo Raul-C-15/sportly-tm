@@ -8,6 +8,10 @@ import {
   UserMinus,
   ChevronRight,
   Sparkles,
+  MessageCircle,
+  Share2,
+  Navigation,
+  Backpack,
 } from 'lucide-react';
 import type { Match } from '../types';
 import { useSportly } from '../context/SportlyContext';
@@ -15,6 +19,7 @@ import {
   SKILL_STYLE,
   SPORT_CONFIG,
   calculateCostPerPlayer,
+  formatDistanceMeters,
   formatMatchDateTime,
   formatRON,
   getSportIcon,
@@ -23,15 +28,20 @@ import { Avatar } from './Avatar';
 
 interface MatchCardProps {
   match: Match;
+  distanceMeters?: number | null;
 }
 
-export const MatchCard: React.FC<MatchCardProps> = ({ match }) => {
+export const MatchCard: React.FC<MatchCardProps> = ({
+  match,
+  distanceMeters = null,
+}) => {
   const {
     users,
     currentUserId,
     toggleJoinMatch,
     openMatchDetails,
     openPlayerProfile,
+    copyMatchInvite,
   } = useSportly();
 
   const sportMeta = SPORT_CONFIG[match.sport];
@@ -47,8 +57,12 @@ export const MatchCard: React.FC<MatchCardProps> = ({ match }) => {
     100,
     Math.round((joinedCount / match.totalSpots) * 100)
   );
+  const messageCount = match.messages?.length || 0;
+  const equipmentItems = match.equipment || [];
+  const claimedEqCount = equipmentItems.filter((item) =>
+    Boolean(item.claimedByUserId || item.claimedByName)
+  ).length;
 
-  // Automatic dynamic cost split calculator
   const activeDivisor = Math.max(1, joinedCount);
   const costPerCurrentPlayer = calculateCostPerPlayer(
     match.totalCost,
@@ -104,16 +118,25 @@ export const MatchCard: React.FC<MatchCardProps> = ({ match }) => {
             </span>
           </div>
 
-          {match.isFree ? (
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-extrabold tracking-wide uppercase bg-[#84CC16]/25 text-[#064E3B] border border-[#84CC16]/60">
-              <Sparkles className="w-3 h-3 text-lime-700" />
-              GRATIS
-            </span>
-          ) : (
-            <span className="inline-flex items-center px-2.5 py-1 rounded-xl text-[11px] font-bold tracking-wide uppercase bg-slate-100 text-slate-700 border border-slate-200">
-              CU PLATĂ
-            </span>
-          )}
+          <div className="flex items-center gap-1.5">
+            {typeof distanceMeters === 'number' && (
+              <span className="inline-flex items-center gap-1 px-2 py-1 rounded-xl text-[11px] font-extrabold bg-sky-50 text-sky-900 border border-sky-200">
+                <Navigation className="w-3 h-3 text-sky-600" />
+                {formatDistanceMeters(distanceMeters)}
+              </span>
+            )}
+
+            {match.isFree ? (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-extrabold tracking-wide uppercase bg-[#84CC16]/25 text-[#064E3B] border border-[#84CC16]/60">
+                <Sparkles className="w-3 h-3 text-lime-700" />
+                GRATIS
+              </span>
+            ) : (
+              <span className="inline-flex items-center px-2.5 py-1 rounded-xl text-[11px] font-bold tracking-wide uppercase bg-slate-100 text-slate-700 border border-slate-200">
+                CU PLATĂ
+              </span>
+            )}
+          </div>
         </div>
 
         {/* Catchy Match Title */}
@@ -136,31 +159,64 @@ export const MatchCard: React.FC<MatchCardProps> = ({ match }) => {
             </div>
           </div>
 
-          <div className="flex items-center gap-2 text-sm text-slate-700">
-            <Calendar className="w-4 h-4 text-emerald-600 shrink-0" />
-            <span className="font-semibold text-[#064E3B]">
-              {formatMatchDateTime(
-                match.dateISO,
-                match.time,
-                match.displayDayHint
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-700">
+            <div className="flex items-center gap-2 min-w-0">
+              <Calendar className="w-4 h-4 text-emerald-600 shrink-0" />
+              <span className="font-semibold text-[#064E3B]">
+                {formatMatchDateTime(
+                  match.dateISO,
+                  match.time,
+                  match.displayDayHint
+                )}
+              </span>
+              {hostProfile && (
+                <>
+                  <span className="text-slate-300">•</span>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      openPlayerProfile(hostProfile.id);
+                    }}
+                    className={`text-xs hover:underline font-semibold truncate ${
+                      isHost
+                        ? 'text-amber-800 bg-amber-100/80 px-1.5 py-0.5 rounded-md'
+                        : 'text-slate-500 hover:text-emerald-700'
+                    }`}
+                  >
+                    Org: {hostProfile.name.split(' ')[0]}
+                    {isHost ? ' (Tu)' : ''}
+                  </button>
+                </>
               )}
-            </span>
-            {hostProfile && (
-              <>
-                <span className="text-slate-300">•</span>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    openPlayerProfile(hostProfile.id);
-                  }}
-                  className="text-xs text-slate-500 hover:text-emerald-700 hover:underline font-medium truncate"
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              {equipmentItems.length > 0 && (
+                <span
+                  title="Checklist echipament"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#ECFDF5] border border-emerald-200/80 text-[11px] font-bold text-[#064E3B]"
                 >
-                  Org: {hostProfile.name.split(' ')[0]}
-                  {isHost ? ' (Tu)' : ''}
-                </button>
-              </>
-            )}
+                  <Backpack className="w-3 h-3 text-emerald-600" />
+                  <span>
+                    {claimedEqCount}/{equipmentItems.length}
+                  </span>
+                </span>
+              )}
+
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  openMatchDetails(match.id, 'chat');
+                }}
+                title="Deschide chatul meciului"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-[#ECFDF5] text-[11px] font-bold text-slate-600 hover:text-[#064E3B] transition-colors"
+              >
+                <MessageCircle className="w-3 h-3 text-emerald-600" />
+                <span>{messageCount > 0 ? messageCount : 'Chat'}</span>
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -263,7 +319,7 @@ export const MatchCard: React.FC<MatchCardProps> = ({ match }) => {
         <div className="flex items-center gap-2">
           {isJoined ? (
             <div className="flex-1 flex items-center gap-2">
-              <div className="flex-1 min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[#ECFDF5] border border-emerald-300 text-[#064E3B] font-bold text-sm inline-flex items-center justify-center gap-1.5">
+              <div className="flex-1 min-h-[44px] px-3 py-2.5 rounded-xl bg-[#ECFDF5] border border-emerald-300 text-[#064E3B] font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5">
                 <Check className="w-4 h-4 text-emerald-600 stroke-[2.75]" />
                 <span>Înscris ✓</span>
               </div>
@@ -274,10 +330,10 @@ export const MatchCard: React.FC<MatchCardProps> = ({ match }) => {
                   toggleJoinMatch(match.id);
                 }}
                 title="Retrage-te din acest meci"
-                className="min-h-[44px] px-3.5 py-2.5 rounded-xl border border-slate-200 hover:border-rose-200 bg-white hover:bg-rose-50 text-slate-600 hover:text-rose-700 text-xs font-bold inline-flex items-center gap-1.5 transition-colors"
+                className="min-h-[44px] px-3 py-2.5 rounded-xl border border-slate-200 hover:border-rose-200 bg-white hover:bg-rose-50 text-slate-600 hover:text-rose-700 text-xs font-bold inline-flex items-center gap-1 transition-colors"
               >
                 <UserMinus className="w-4 h-4" />
-                <span>Retrage-te</span>
+                <span className="hidden sm:inline">Retrage-te</span>
               </button>
             </div>
           ) : (
@@ -302,11 +358,24 @@ export const MatchCard: React.FC<MatchCardProps> = ({ match }) => {
             type="button"
             onClick={(e) => {
               e.stopPropagation();
+              void copyMatchInvite(match.id);
+            }}
+            aria-label="Copiază invitația pentru acest meci"
+            title="Copiază invitația (WhatsApp / Link)"
+            className="min-h-[44px] min-w-[44px] px-2.5 rounded-xl border border-slate-200 hover:border-emerald-300 bg-white hover:bg-[#ECFDF5] text-slate-500 hover:text-[#064E3B] inline-flex items-center justify-center transition-colors"
+          >
+            <Share2 className="w-4 h-4" />
+          </button>
+
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
               openMatchDetails(match.id);
             }}
             aria-label="Vezi toate detaliile meciului"
             title="Detalii meci"
-            className="min-h-[44px] min-w-[44px] px-3 rounded-xl border border-slate-200 hover:border-emerald-300 bg-white hover:bg-[#ECFDF5] text-slate-600 hover:text-[#064E3B] inline-flex items-center justify-center transition-colors"
+            className="min-h-[44px] min-w-[44px] px-2.5 rounded-xl border border-slate-200 hover:border-emerald-300 bg-white hover:bg-[#ECFDF5] text-slate-600 hover:text-[#064E3B] inline-flex items-center justify-center transition-colors"
           >
             <ChevronRight className="w-4 h-4" />
           </button>
