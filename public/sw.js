@@ -42,6 +42,15 @@ self.addEventListener('fetch', (event) => {
   // Never intercept cross-origin APIs (Supabase Auth/REST/Realtime, Overpass, Map tiles, Google Fonts)
   if (url.origin !== self.location.origin) return;
 
+  // Never intercept Vite dev/HMR endpoints on localhost
+  if (
+    url.pathname.startsWith('/@') ||
+    url.pathname.startsWith('/src/') ||
+    url.pathname.startsWith('/node_modules/')
+  ) {
+    return;
+  }
+
   // Network-first for HTML navigations and app assets so new deploys appear immediately,
   // falling back to Cache Storage if the phone temporarily loses signal.
   event.respondWith(

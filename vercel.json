@@ -22,7 +22,7 @@
   ],
   "rewrites": [
     {
-      "source": "/((?!sw\\.js|manifest\\.webmanifest|icons/|assets/).*)",
+      "source": "/(.*)",
       "destination": "/index.html"
     }
   ]

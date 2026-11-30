@@ -10,8 +10,8 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
   </React.StrictMode>
 );
 
-// Register PWA Service Worker in production with automatic foreground update checks
-if ('serviceWorker' in navigator && import.meta.env.PROD) {
+// Register PWA Service Worker with automatic foreground update checks
+if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker
       .register('/sw.js', { scope: '/' })

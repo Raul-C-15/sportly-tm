@@ -158,12 +158,12 @@ export const Navbar: React.FC = () => {
                 onClick={() =>
                   window.dispatchEvent(new CustomEvent('sportlytm:open-install'))
                 }
-                title="Instalează aplicația SportlyTM pe telefon"
-                aria-label="Instalează aplicația pe telefon"
-                className="min-h-[44px] px-2.5 sm:px-3 py-2 rounded-2xl border border-emerald-200 bg-[#ECFDF5] hover:bg-emerald-100 text-[#064E3B] text-xs font-extrabold inline-flex items-center gap-1.5 transition-colors"
+                title="Instalează aplicația SportlyTM"
+                aria-label="Instalează aplicația SportlyTM"
+                className="min-h-[44px] px-3 py-2 rounded-2xl border border-emerald-300 bg-[#ECFDF5] hover:bg-emerald-100 text-[#064E3B] text-xs font-extrabold inline-flex items-center gap-1.5 transition-colors shrink-0"
               >
-                <Download className="w-4 h-4 text-emerald-700" />
-                <span className="hidden xl:inline">Instalează App</span>
+                <Download className="w-4 h-4 text-emerald-700 shrink-0" />
+                <span>Instalează</span>
               </button>
             )}
 

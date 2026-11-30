@@ -7,6 +7,7 @@ import {
   Download,
   Compass,
   CheckCircle2,
+  MonitorSmartphone,
 } from 'lucide-react';
 import { useSportly } from '../context/SportlyContext';
 
@@ -16,7 +17,7 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
 }
 
-const DISMISS_STORAGE_KEY = 'sportlytm_pwa_banner_dismissed_v1';
+const DISMISS_STORAGE_KEY = 'sportlytm_pwa_banner_dismissed_v2';
 
 export function isRunningStandalonePwa(): boolean {
   if (typeof window === 'undefined') return false;
@@ -27,6 +28,15 @@ export function isRunningStandalonePwa(): boolean {
   );
 }
 
+// Capture beforeinstallprompt as early as module evaluation so we never miss it if it fires before React mounts
+let globalDeferredPrompt: BeforeInstallPromptEvent | null = null;
+if (typeof window !== 'undefined') {
+  window.addEventListener('beforeinstallprompt', (e: Event) => {
+    e.preventDefault();
+    globalDeferredPrompt = e as BeforeInstallPromptEvent;
+  });
+}
+
 export const InstallPwaBanner: React.FC = () => {
   const { addToast } = useSportly();
 
@@ -34,7 +44,7 @@ export const InstallPwaBanner: React.FC = () => {
     isRunningStandalonePwa()
   );
   const [deferredPrompt, setDeferredPrompt] =
-    useState<BeforeInstallPromptEvent | null>(null);
+    useState<BeforeInstallPromptEvent | null>(() => globalDeferredPrompt);
   const [bannerDismissed, setBannerDismissed] = useState<boolean>(() => {
     try {
       return window.localStorage.getItem(DISMISS_STORAGE_KEY) === '1';
@@ -45,8 +55,17 @@ export const InstallPwaBanner: React.FC = () => {
   const [guideModalOpen, setGuideModalOpen] = useState<boolean>(false);
 
   const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
-  const isIos = /iphone|ipad|ipod/i.test(ua);
+  const isIos =
+    /iphone|ipad|ipod/i.test(ua) ||
+    (/macintosh/i.test(ua) &&
+      typeof navigator !== 'undefined' &&
+      navigator.maxTouchPoints > 1);
   const isAndroid = /android/i.test(ua);
+  const isMacSafari =
+    !isIos &&
+    /macintosh/i.test(ua) &&
+    /safari/i.test(ua) &&
+    !/chrome|crios|edg|opr/i.test(ua);
   const isInAppWebView = /WhatsApp|FBAN|FBAV|Instagram|Messenger/i.test(ua);
 
   useEffect(() => {
@@ -56,23 +75,27 @@ export const InstallPwaBanner: React.FC = () => {
 
     const handleBeforeInstallPrompt = (e: Event) => {
       e.preventDefault();
-      setDeferredPrompt(e as BeforeInstallPromptEvent);
+      const promptEvt = e as BeforeInstallPromptEvent;
+      globalDeferredPrompt = promptEvt;
+      setDeferredPrompt(promptEvt);
     };
 
     const handleAppInstalled = () => {
+      globalDeferredPrompt = null;
       setIsStandalone(true);
       setDeferredPrompt(null);
       setGuideModalOpen(false);
       addToast(
-        'SportlyTM a fost instalat pe ecran! 🎉',
-        'Poți deschide acum aplicația direct din iconița SportlyTM de pe telefon.',
+        'SportlyTM a fost instalat! 🎉',
+        'Poți deschide acum aplicația direct din iconița SportlyTM de pe ecran.',
         'success'
       );
     };
 
     const handleManualTrigger = () => {
-      if (deferredPrompt) {
-        void triggerNativePrompt(deferredPrompt);
+      const activePrompt = deferredPrompt || globalDeferredPrompt;
+      if (activePrompt) {
+        void triggerNativePrompt(activePrompt);
       } else {
         setGuideModalOpen(true);
       }
@@ -107,6 +130,7 @@ export const InstallPwaBanner: React.FC = () => {
       await promptEvt.prompt();
       const choice = await promptEvt.userChoice;
       if (choice.outcome === 'accepted') {
+        globalDeferredPrompt = null;
         setDeferredPrompt(null);
       }
     } catch {
@@ -115,8 +139,9 @@ export const InstallPwaBanner: React.FC = () => {
   };
 
   const handleInstallClick = () => {
-    if (deferredPrompt) {
-      void triggerNativePrompt(deferredPrompt);
+    const activePrompt = deferredPrompt || globalDeferredPrompt;
+    if (activePrompt) {
+      void triggerNativePrompt(activePrompt);
       return;
     }
     setGuideModalOpen(true);
@@ -133,12 +158,9 @@ export const InstallPwaBanner: React.FC = () => {
 
   if (isStandalone) return null;
 
-  const showInlineMobileBanner =
-    !bannerDismissed && (Boolean(deferredPrompt) || isIos || isAndroid);
-
   return (
     <>
-      {showInlineMobileBanner && (
+      {!bannerDismissed && (
         <div className="max-w-6xl w-full mx-auto px-4 sm:px-6 pt-3">
           <div className="p-3 sm:px-4 rounded-2xl bg-gradient-to-r from-[#064E3B] via-emerald-800 to-[#059669] text-white shadow-sm flex items-center justify-between gap-2.5">
             <div className="flex items-center gap-3 min-w-0">
@@ -149,11 +171,11 @@ export const InstallPwaBanner: React.FC = () => {
               />
               <div className="min-w-0">
                 <p className="text-xs sm:text-sm font-extrabold leading-tight truncate">
-                  Instalează aplicația SportlyTM pe telefon
+                  Instalează aplicația SportlyTM
                 </p>
                 <p className="text-[11px] text-emerald-100 truncate mt-0.5">
-                  Acces rapid de pe ecranul principal, full-screen ca o aplicație
-                  nativă
+                  Pune iconița pe ecran pentru acces rapid full-screen pe telefon
+                  sau laptop
                 </p>
               </div>
             </div>
@@ -162,7 +184,7 @@ export const InstallPwaBanner: React.FC = () => {
               <button
                 type="button"
                 onClick={handleInstallClick}
-                className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-[#84CC16] hover:bg-lime-400 text-[#064E3B] text-xs font-extrabold inline-flex items-center gap-1.5 shadow-sm transition-colors"
+                className="min-h-[40px] px-3.5 py-2 rounded-xl bg-[#84CC16] hover:bg-lime-400 text-[#064E3B] text-xs font-extrabold inline-flex items-center gap-1.5 shadow-sm transition-colors"
               >
                 <Download className="w-3.5 h-3.5 stroke-[2.75]" />
                 <span>Instalează</span>
@@ -171,7 +193,7 @@ export const InstallPwaBanner: React.FC = () => {
                 type="button"
                 onClick={handleDismissBanner}
                 aria-label="Ascunde recomandarea de instalare"
-                className="min-h-[38px] min-w-[36px] rounded-xl hover:bg-white/15 text-emerald-100 hover:text-white inline-flex items-center justify-center transition-colors"
+                className="min-h-[40px] min-w-[36px] rounded-xl hover:bg-white/15 text-emerald-100 hover:text-white inline-flex items-center justify-center transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -180,7 +202,7 @@ export const InstallPwaBanner: React.FC = () => {
         </div>
       )}
 
-      {/* Step-by-Step Install Guide Modal (for iPhone/Safari or browsers without automatic prompt) */}
+      {/* Step-by-Step Install Guide Modal (for iPhone/Safari, Android, or Desktop) */}
       {guideModalOpen && (
         <div
           className="fixed inset-0 z-[65] flex items-end sm:items-center justify-center bg-slate-950/60 backdrop-blur-sm p-0 sm:p-4"
@@ -202,7 +224,11 @@ export const InstallPwaBanner: React.FC = () => {
                 />
                 <div>
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-white/15 border border-white/25 text-lime-200 mb-1">
-                    <Smartphone className="w-3 h-3 text-[#84CC16]" />
+                    {isIos || isAndroid ? (
+                      <Smartphone className="w-3 h-3 text-[#84CC16]" />
+                    ) : (
+                      <MonitorSmartphone className="w-3 h-3 text-[#84CC16]" />
+                    )}
                     <span>Aplicație pe ecranul principal</span>
                   </span>
                   <h2
@@ -277,11 +303,11 @@ export const InstallPwaBanner: React.FC = () => {
                     </div>
                   </div>
                 </>
-              ) : (
+              ) : isMacSafari ? (
                 <>
                   <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                    Adaugă <strong>SportlyTM</strong> pe ecranul telefonului sau
-                    laptopului pentru deschidere full-screen:
+                    În <strong>Safari pe Mac</strong>, poți pune SportlyTM direct
+                    în Dock:
                   </p>
                   <div className="space-y-2.5">
                     <div className="p-3.5 rounded-2xl bg-[#F8FAFC] border border-slate-200 flex items-start gap-3">
@@ -289,8 +315,9 @@ export const InstallPwaBanner: React.FC = () => {
                         1
                       </span>
                       <p className="text-xs sm:text-sm font-bold text-slate-800">
-                        Deschide meniul browserului Chrome / Safari (cele{' '}
-                        <strong>3 puncte ⋮</strong> din colțul dreapta-sus).
+                        Apasă pe meniul <strong>Fișier (File)</strong> din bara
+                        de sus a Mac-ului (sau butonul <strong>Share</strong> din
+                        dreapta-sus).
                       </p>
                     </div>
                     <div className="p-3.5 rounded-2xl bg-[#F8FAFC] border border-slate-200 flex items-start gap-3">
@@ -298,7 +325,35 @@ export const InstallPwaBanner: React.FC = () => {
                         2
                       </span>
                       <p className="text-xs sm:text-sm font-bold text-slate-800">
-                        Apasă pe <strong>„Instalează aplicația”</strong> sau{' '}
+                        Alege <strong>„Adaugă în Dock...” (Add to Dock)</strong>.
+                      </p>
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                    Instalează <strong>SportlyTM</strong> ca aplicație dedicată
+                    pe telefon sau laptop (pe link-ul live{' '}
+                    <strong>sportly-tm.vercel.app</strong>):
+                  </p>
+                  <div className="space-y-2.5">
+                    <div className="p-3.5 rounded-2xl bg-[#F8FAFC] border border-slate-200 flex items-start gap-3">
+                      <span className="w-7 h-7 rounded-xl bg-[#064E3B] text-white text-xs font-black flex items-center justify-center shrink-0">
+                        1
+                      </span>
+                      <p className="text-xs sm:text-sm font-bold text-slate-800">
+                        În Chrome, apasă iconița de <strong>Instalare</strong>{' '}
+                        din capătul din dreapta al barei de adresă (sau meniul cu{' '}
+                        <strong>3 puncte ⋮</strong>).
+                      </p>
+                    </div>
+                    <div className="p-3.5 rounded-2xl bg-[#F8FAFC] border border-slate-200 flex items-start gap-3">
+                      <span className="w-7 h-7 rounded-xl bg-[#064E3B] text-white text-xs font-black flex items-center justify-center shrink-0">
+                        2
+                      </span>
+                      <p className="text-xs sm:text-sm font-bold text-slate-800">
+                        Alege <strong>„Instalează SportlyTM”</strong> /{' '}
                         <strong>„Adaugă pe ecranul de pornire”</strong>.
                       </p>
                     </div>
