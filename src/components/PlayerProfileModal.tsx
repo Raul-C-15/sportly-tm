@@ -98,6 +98,7 @@ export const PlayerProfileModal: React.FC = () => {
             <Avatar
               name={player.name}
               color={player.avatarColor}
+              avatarUrl={player.avatarUrl}
               size="lg"
               className="shrink-0"
             />

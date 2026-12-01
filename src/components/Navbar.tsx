@@ -384,6 +384,7 @@ export const Navbar: React.FC = () => {
                 <Avatar
                   name={currentUser.name}
                   color={currentUser.avatarColor}
+                  avatarUrl={currentUser.avatarUrl}
                   size="xs"
                 />
                 <span className="hidden sm:block text-xs font-semibold text-zinc-800 dark:text-zinc-200 max-w-[90px] truncate">

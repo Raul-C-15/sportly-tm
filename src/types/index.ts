@@ -45,6 +45,7 @@ export interface PlayerProfile {
   age: number;
   neighborhood: string;
   avatarColor: AvatarColor;
+  avatarUrl?: string;
   bio: string;
   preferredSports: PlayerSportSkill[];
   availability: string;

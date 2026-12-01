@@ -13,6 +13,7 @@ create table if not exists public.profiles (
   age integer not null default 25,
   neighborhood text not null default 'Centru / Cetate',
   avatar_color text not null default 'emerald',
+  avatar_url text,
   bio text not null default 'Pasionat de mișcare și fair-play în Timișoara!',
   preferred_sports jsonb not null default '[{"sport":"Fotbal Sintetic","level":"Intermediar"}]'::jsonb,
   availability text not null default 'După 18:30 în timpul săptămânii & Weekend',
@@ -390,3 +391,55 @@ begin
   alter publication supabase_realtime add table public.notifications;
 exception when duplicate_object then null;
 end $$;
+
+-- ============================================================================
+-- 9. Supabase Storage: Bucket Public „avatars” + Politici RLS pe folder <uid>/
+-- ============================================================================
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'avatars',
+  'avatars',
+  true,
+  2097152,
+  array['image/jpeg', 'image/png', 'image/webp']
+)
+on conflict (id) do update set
+  public = excluded.public,
+  file_size_limit = excluded.file_size_limit,
+  allowed_mime_types = excluded.allowed_mime_types;
+
+create policy "Users select own avatar objects"
+  on storage.objects for select
+  to authenticated
+  using (
+    bucket_id = 'avatars'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+  );
+
+create policy "Users upload own avatar objects"
+  on storage.objects for insert
+  to authenticated
+  with check (
+    bucket_id = 'avatars'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+  );
+
+create policy "Users update own avatar objects"
+  on storage.objects for update
+  to authenticated
+  using (
+    bucket_id = 'avatars'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+  )
+  with check (
+    bucket_id = 'avatars'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+  );
+
+create policy "Users delete own avatar objects"
+  on storage.objects for delete
+  to authenticated
+  using (
+    bucket_id = 'avatars'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+  );

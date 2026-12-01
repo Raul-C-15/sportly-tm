@@ -64,6 +64,7 @@ export const MatchCard: React.FC<MatchCardProps> = ({
         id,
         name: 'Jucător',
         avatarColor: 'emerald' as const,
+        avatarUrl: undefined,
       }
   );
   const extraPlayersCount = Math.max(0, joinedCount - visiblePlayers.length);
@@ -193,6 +194,7 @@ export const MatchCard: React.FC<MatchCardProps> = ({
                 key={player.id}
                 name={player.name}
                 color={player.avatarColor}
+                avatarUrl={player.avatarUrl}
                 size="xs"
                 className="ring-2 ring-white dark:ring-zinc-900"
                 title={player.name}

@@ -773,6 +773,7 @@ export const MatchDetailsModal: React.FC = () => {
                         <Avatar
                           name={senderName}
                           color={sender?.avatarColor || 'emerald'}
+                          avatarUrl={sender?.avatarUrl}
                           size="sm"
                           title={`Vezi profilul lui ${senderName}`}
                           onClick={() => openPlayerProfile(msg.senderId)}
@@ -1245,6 +1246,7 @@ export const MatchDetailsModal: React.FC = () => {
                           <Avatar
                             name={player.name}
                             color={player.avatarColor}
+                            avatarUrl={player.avatarUrl}
                             size="sm"
                           />
                           <div className="min-w-0">

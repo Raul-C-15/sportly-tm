@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   Edit3,
   Check,
@@ -18,6 +18,9 @@ import {
   LogIn,
   Smartphone,
   Share2,
+  Camera,
+  Trash2,
+  Loader2,
 } from 'lucide-react';
 import { useSportly } from '../context/SportlyContext';
 import {
@@ -54,6 +57,9 @@ export const ProfileView: React.FC = () => {
     matches,
     venues,
     updateCurrentUserProfile,
+    isUploadingAvatar,
+    uploadCurrentUserAvatar,
+    removeCurrentUserAvatar,
     openMatchDetails,
     openAuthModal,
     isSupabaseCloudActive,
@@ -90,6 +96,16 @@ export const ProfileView: React.FC = () => {
     currentUser.preferredSports
   );
   const [formError, setFormError] = useState<string>('');
+  const avatarInputRef = useRef<HTMLInputElement | null>(null);
+
+  const handleAvatarFileSelect = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    await uploadCurrentUserAvatar(file);
+  };
 
   const startEditing = () => {
     setName(currentUser.name);
@@ -248,12 +264,39 @@ export const ProfileView: React.FC = () => {
       <section className="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200/85 dark:border-zinc-800 shadow-sport p-5 sm:p-7">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-zinc-100 dark:border-zinc-800">
           <div className="flex items-center gap-4 min-w-0">
-            <Avatar
-              name={isEditing ? name || 'TM' : currentUser.name}
-              color={isEditing ? avatarColor : currentUser.avatarColor}
-              size="xl"
-              className="shrink-0"
-            />
+            <div className="relative shrink-0">
+              <Avatar
+                name={isEditing ? name || 'TM' : currentUser.name}
+                color={isEditing ? avatarColor : currentUser.avatarColor}
+                avatarUrl={currentUser.avatarUrl}
+                size="xl"
+              />
+              <button
+                type="button"
+                disabled={isUploadingAvatar}
+                onClick={() => avatarInputRef.current?.click()}
+                title={
+                  currentUser.avatarUrl
+                    ? 'Schimbă poza de profil'
+                    : 'Adaugă poză de profil'
+                }
+                aria-label="Schimbă poza de profil"
+                className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 border-2 border-white dark:border-zinc-900 shadow-sm flex items-center justify-center hover:scale-105 active:scale-95 transition-transform disabled:opacity-60"
+              >
+                {isUploadingAvatar ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Camera className="w-3.5 h-3.5" />
+                )}
+              </button>
+              <input
+                ref={avatarInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/*"
+                onChange={(e) => void handleAvatarFileSelect(e)}
+                className="hidden"
+              />
+            </div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-lg sm:text-xl font-bold text-zinc-900 dark:text-zinc-100 leading-tight truncate">
@@ -327,9 +370,52 @@ export const ProfileView: React.FC = () => {
                 </div>
               )}
 
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-zinc-50 dark:bg-zinc-800/40 border border-zinc-200/80 dark:border-zinc-800">
+                <div>
+                  <label className="block text-xs font-semibold text-zinc-800 dark:text-zinc-200">
+                    Poză de profil
+                  </label>
+                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
+                    Decupată pătrat și optimizată automat.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    disabled={isUploadingAvatar}
+                    onClick={() => avatarInputRef.current?.click()}
+                    className="min-h-[34px] px-3 py-1.5 rounded-xl bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-zinc-800 dark:text-zinc-200 text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-60 transition-colors"
+                  >
+                    {isUploadingAvatar ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Camera className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                    )}
+                    <span>
+                      {isUploadingAvatar
+                        ? 'Se încarcă...'
+                        : currentUser.avatarUrl
+                        ? 'Schimbă poza'
+                        : 'Încarcă poză'}
+                    </span>
+                  </button>
+                  {currentUser.avatarUrl && (
+                    <button
+                      type="button"
+                      disabled={isUploadingAvatar}
+                      onClick={() => void removeCurrentUserAvatar()}
+                      className="min-h-[34px] px-2.5 py-1.5 rounded-xl hover:bg-rose-500/10 text-rose-600 dark:text-rose-400 text-xs font-semibold inline-flex items-center gap-1 disabled:opacity-60 transition-colors"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Șterge</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+
               <div>
                 <label className="block text-xs font-medium text-zinc-500 dark:text-zinc-400 mb-2">
-                  Culoare avatar
+                  Culoare avatar (când nu ai poză)
                 </label>
                 <div className="flex flex-wrap items-center gap-2.5">
                   {(Object.keys(AVATAR_PALETTE) as AvatarColor[]).map((col) => {

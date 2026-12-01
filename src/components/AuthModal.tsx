@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   X,
   UserPlus,
@@ -12,9 +12,12 @@ import {
   Plus,
   User,
   ArrowRight,
+  Camera,
+  Trash2,
 } from 'lucide-react';
 import type { AvatarColor, SportCategory } from '../types';
 import { useSportly } from '../context/SportlyContext';
+import { processAvatarImageFile } from '../utils/avatarUpload';
 import { AVATAR_PALETTE, SPORT_CATEGORIES } from '../utils/sportConfig';
 import { Avatar } from './Avatar';
 
@@ -51,7 +54,34 @@ export const AuthModal: React.FC = () => {
   const [regAge, setRegAge] = useState<string>('24');
   const [regSport, setRegSport] = useState<SportCategory>('Fotbal Sintetic');
   const [regColor, setRegColor] = useState<AvatarColor>('emerald');
+  const [regAvatarFile, setRegAvatarFile] = useState<File | undefined>(
+    undefined
+  );
+  const [regAvatarPreview, setRegAvatarPreview] = useState<string | undefined>(
+    undefined
+  );
   const [regError, setRegError] = useState<string>('');
+  const regFileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const handleRegPhotoSelect = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const processed = await processAvatarImageFile(file);
+      setRegAvatarFile(file);
+      setRegAvatarPreview(processed.dataUrl);
+      setRegError('');
+    } catch (err) {
+      setRegError(
+        err instanceof Error
+          ? err.message
+          : 'Nu s-a putut încărca această imagine.'
+      );
+    }
+  };
 
   useEffect(() => {
     if (authModalOpen) {
@@ -131,9 +161,12 @@ export const AuthModal: React.FC = () => {
       age: parsedAge,
       favoriteSport: regSport,
       avatarColor: regColor,
+      avatarFile: regAvatarFile,
     });
     setIsSubmitting(false);
     if (ok) {
+      setRegAvatarFile(undefined);
+      setRegAvatarPreview(undefined);
       closeAuthModal();
     }
   };
@@ -157,6 +190,7 @@ export const AuthModal: React.FC = () => {
               <Avatar
                 name={currentUser.name}
                 color={currentUser.avatarColor}
+                avatarUrl={currentUser.avatarUrl}
                 size="lg"
                 className="shrink-0"
               />
@@ -328,43 +362,82 @@ export const AuthModal: React.FC = () => {
               {/* Live Avatar Preview */}
               <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-zinc-50 dark:bg-zinc-800/50 border border-zinc-200/80 dark:border-zinc-800">
                 <div className="flex items-center gap-3 min-w-0">
-                  <Avatar
-                    name={regName.trim() || 'TM'}
-                    color={regColor}
-                    size="md"
-                    className="shrink-0"
-                  />
+                  <div className="relative shrink-0">
+                    <Avatar
+                      name={regName.trim() || 'TM'}
+                      color={regColor}
+                      avatarUrl={regAvatarPreview}
+                      size="md"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => regFileInputRef.current?.click()}
+                      title="Adaugă poză de profil (opțional)"
+                      aria-label="Adaugă poză de profil"
+                      className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 border border-white dark:border-zinc-900 flex items-center justify-center shadow-sm"
+                    >
+                      <Camera className="w-2.5 h-2.5" />
+                    </button>
+                    <input
+                      ref={regFileInputRef}
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/*"
+                      onChange={(e) => void handleRegPhotoSelect(e)}
+                      className="hidden"
+                    />
+                  </div>
                   <div className="min-w-0">
                     <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 truncate">
                       {regName.trim() || 'Profilul tău'}
                     </p>
-                    <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5 truncate">
-                      {regSport}
-                    </p>
+                    <div className="flex items-center gap-2 mt-0.5">
+                      <button
+                        type="button"
+                        onClick={() => regFileInputRef.current?.click()}
+                        className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"
+                      >
+                        {regAvatarPreview ? 'Schimbă poza' : '+ Adaugă poză'}
+                      </button>
+                      {regAvatarPreview && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRegAvatarFile(undefined);
+                            setRegAvatarPreview(undefined);
+                          }}
+                          className="text-[11px] font-medium text-rose-500 inline-flex items-center gap-0.5 hover:underline"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                          <span>Șterge</span>
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1 shrink-0">
-                  {(Object.keys(AVATAR_PALETTE) as AvatarColor[])
-                    .slice(0, 5)
-                    .map((col) => {
-                      const pal = AVATAR_PALETTE[col];
-                      const selected = regColor === col;
-                      return (
-                        <button
-                          key={col}
-                          type="button"
-                          onClick={() => setRegColor(col)}
-                          aria-label={`Culoare avatar ${pal.label}`}
-                          className={`w-5 h-5 rounded-full ${pal.bg} flex items-center justify-center text-white transition-transform ${
-                            selected
-                              ? 'ring-2 ring-offset-1 ring-zinc-900 dark:ring-zinc-100 dark:ring-offset-zinc-900 scale-110'
-                              : 'opacity-70 hover:opacity-100'
-                          }`}
-                        />
-                      );
-                    })}
-                </div>
+                {!regAvatarPreview && (
+                  <div className="flex items-center gap-1 shrink-0">
+                    {(Object.keys(AVATAR_PALETTE) as AvatarColor[])
+                      .slice(0, 5)
+                      .map((col) => {
+                        const pal = AVATAR_PALETTE[col];
+                        const selected = regColor === col;
+                        return (
+                          <button
+                            key={col}
+                            type="button"
+                            onClick={() => setRegColor(col)}
+                            aria-label={`Culoare avatar ${pal.label}`}
+                            className={`w-5 h-5 rounded-full ${pal.bg} flex items-center justify-center text-white transition-transform ${
+                              selected
+                                ? 'ring-2 ring-offset-1 ring-zinc-900 dark:ring-zinc-100 dark:ring-offset-zinc-900 scale-110'
+                                : 'opacity-70 hover:opacity-100'
+                            }`}
+                          />
+                        );
+                      })}
+                  </div>
+                )}
               </div>
 
               <div className="grid grid-cols-3 gap-2.5">
@@ -566,6 +639,7 @@ export const AuthModal: React.FC = () => {
                             <Avatar
                               name={u.name}
                               color={u.avatarColor}
+                              avatarUrl={u.avatarUrl}
                               size="sm"
                             />
                             <div className="min-w-0">

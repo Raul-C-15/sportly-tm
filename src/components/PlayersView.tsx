@@ -260,6 +260,7 @@ export const PlayersView: React.FC = () => {
                     <Avatar
                       name={player.name}
                       color={player.avatarColor}
+                      avatarUrl={player.avatarUrl}
                       size="md"
                       className="shrink-0"
                     />

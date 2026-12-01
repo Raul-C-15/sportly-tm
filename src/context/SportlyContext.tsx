@@ -65,6 +65,11 @@ import {
   unsubscribeBrowserFromWebPush,
   type PushCapabilityState,
 } from '../utils/pushNotifications';
+import {
+  processAvatarImageFile,
+  removeUserAvatarFromSupabase,
+  uploadProcessedAvatarToSupabase,
+} from '../utils/avatarUpload';
 
 export interface AddVenueOnMapInput {
   name: string;
@@ -87,6 +92,7 @@ export interface RegisterAccountInput {
   neighborhood?: string;
   favoriteSport: SportCategory;
   avatarColor: AvatarColor;
+  avatarFile?: File;
 }
 
 interface RealtimeBroadcastPayload {
@@ -438,6 +444,9 @@ interface SportlyContextValue {
   } | null;
   copyMatchInvite: (matchId: string) => Promise<void>;
   updateCurrentUserProfile: (updates: Partial<PlayerProfile>) => void;
+  isUploadingAvatar: boolean;
+  uploadCurrentUserAvatar: (file: File) => Promise<boolean>;
+  removeCurrentUserAvatar: () => Promise<void>;
   resetDemoData: () => void;
   toasts: ToastMessage[];
   addToast: (
@@ -489,6 +498,7 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
   );
   const [isPushEnabled, setIsPushEnabled] = useState<boolean>(false);
   const [isPushBusy, setIsPushBusy] = useState<boolean>(false);
+  const [isUploadingAvatar, setIsUploadingAvatar] = useState<boolean>(false);
   const [inspectedPlayerId, setInspectedPlayerId] = useState<string | null>(
     getInitialPlayerIdFromUrl
   );
@@ -974,7 +984,7 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
         supabase
           .from('profiles')
           .select(
-            'id, revolut_tag, name, age, neighborhood, avatar_color, bio, preferred_sports, availability, vibe_tag, matches_played_base, favorite_sport'
+            'id, revolut_tag, name, age, neighborhood, avatar_color, avatar_url, bio, preferred_sports, availability, vibe_tag, matches_played_base, favorite_sport'
           )
           .not('id', 'like', 'user-%'),
         supabase.from('custom_venues').select('*'),
@@ -1025,6 +1035,7 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
               age: Number(r.age) || 25,
               neighborhood: r.neighborhood || 'Centru / Cetate',
               avatarColor: (r.avatar_color as AvatarColor) || 'emerald',
+              avatarUrl: r.avatar_url ? String(r.avatar_url) : undefined,
               bio: r.bio || 'Pasionat de sport în Timișoara.',
               preferredSports: Array.isArray(r.preferred_sports)
                 ? r.preferred_sports
@@ -1490,6 +1501,20 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
           cloudAuthUserIdRef.current = uid;
           setCloudAuthUserId(uid);
 
+          let uploadedAvatarUrl: string | undefined;
+          if (input.avatarFile) {
+            try {
+              const processed = await processAvatarImageFile(input.avatarFile);
+              uploadedAvatarUrl = await uploadProcessedAvatarToSupabase(
+                supabase,
+                uid,
+                processed
+              );
+            } catch {
+              uploadedAvatarUrl = undefined;
+            }
+          }
+
           const registeredProfile: PlayerProfile = {
             id: uid,
             email: cleanEmail,
@@ -1497,6 +1522,7 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
             age: input.age,
             neighborhood: resolvedZone,
             avatarColor: input.avatarColor,
+            avatarUrl: uploadedAvatarUrl,
             bio: `Pasionat de ${input.favoriteSport} și mișcare în Timișoara!`,
             preferredSports: [
               { sport: input.favoriteSport, level: 'Intermediar' },
@@ -1524,6 +1550,7 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
             age: input.age,
             neighborhood: resolvedZone,
             avatar_color: input.avatarColor,
+            avatar_url: uploadedAvatarUrl || null,
             favorite_sport: input.favoriteSport,
             preferred_sports: [
               { sport: input.favoriteSport, level: 'Intermediar' },
@@ -1559,6 +1586,16 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
         return false;
       }
 
+      let localAvatarDataUrl: string | undefined;
+      if (input.avatarFile) {
+        try {
+          const processed = await processAvatarImageFile(input.avatarFile);
+          localAvatarDataUrl = processed.dataUrl;
+        } catch {
+          localAvatarDataUrl = undefined;
+        }
+      }
+
       const newId = `user-${Date.now().toString(36)}`;
       const newProfile: PlayerProfile = {
         id: newId,
@@ -1567,6 +1604,7 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
         age: input.age,
         neighborhood: resolvedZone,
         avatarColor: input.avatarColor,
+        avatarUrl: localAvatarDataUrl,
         bio: `Pasionat de ${input.favoriteSport} și mișcare în Timișoara!`,
         preferredSports: [{ sport: input.favoriteSport, level: 'Intermediar' }],
         availability: 'Luni – Vineri după 18:30 & Weekend',
@@ -2819,6 +2857,7 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
             age: nextProfile.age,
             neighborhood: nextProfile.neighborhood,
             avatar_color: nextProfile.avatarColor,
+            avatar_url: nextProfile.avatarUrl || null,
             bio: nextProfile.bio,
             preferred_sports: nextProfile.preferredSports,
             availability: nextProfile.availability,
@@ -2853,6 +2892,164 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
       emitBroadcastEvent,
     ]
   );
+
+  const uploadCurrentUserAvatar = useCallback(
+    async (file: File): Promise<boolean> => {
+      if (!requireCloudAuthIfActive('a încărca o poză de profil')) {
+        return false;
+      }
+
+      const uid = activeUserId;
+      const current = stateRef.current.users[uid];
+      if (!current) return false;
+
+      setIsUploadingAvatar(true);
+      try {
+        const processed = await processAvatarImageFile(file);
+
+        let finalUrl = processed.dataUrl;
+        if (supabase) {
+          finalUrl = await uploadProcessedAvatarToSupabase(
+            supabase,
+            uid,
+            processed
+          );
+
+          const { error: dbErr } = await supabase.from('profiles').upsert({
+            id: uid,
+            email: current.email || null,
+            revolut_tag: normalizeRevolutTag(current.revolutTag) || null,
+            name: current.name,
+            age: current.age,
+            neighborhood: current.neighborhood,
+            avatar_color: current.avatarColor,
+            avatar_url: finalUrl,
+            bio: current.bio,
+            preferred_sports: current.preferredSports,
+            availability: current.availability,
+            vibe_tag: current.vibeTag,
+            matches_played_base: current.matchesPlayedBase,
+            favorite_sport: current.favoriteSport,
+            updated_at: new Date().toISOString(),
+          });
+
+          if (dbErr) {
+            throw new Error(dbErr.message);
+          }
+        }
+
+        mutationEpochRef.current += 1;
+        setState((prev) => ({
+          ...prev,
+          users: {
+            ...prev.users,
+            [uid]: {
+              ...(prev.users[uid] || current),
+              avatarUrl: finalUrl,
+            },
+          },
+        }));
+
+        if (supabase) {
+          await pullSupabaseSnapshot();
+        }
+
+        emitBroadcastEvent({
+          senderTabId: TAB_INSTANCE_ID,
+          actorId: uid,
+          actorName: current.name,
+          eventType: 'profile_update',
+        });
+
+        addToast(
+          'Poză de profil actualizată! ✓',
+          'Noua ta poză apare acum pe profil și în meciuri.',
+          'success'
+        );
+        return true;
+      } catch (err) {
+        addToast(
+          'Nu s-a putut încărca poza',
+          err instanceof Error
+            ? err.message
+            : 'Încearcă altă imagine (JPG, PNG sau WebP).',
+          'warning'
+        );
+        return false;
+      } finally {
+        setIsUploadingAvatar(false);
+      }
+    },
+    [
+      requireCloudAuthIfActive,
+      activeUserId,
+      supabase,
+      pullSupabaseSnapshot,
+      emitBroadcastEvent,
+      addToast,
+    ]
+  );
+
+  const removeCurrentUserAvatar = useCallback(async (): Promise<void> => {
+    if (!requireCloudAuthIfActive('a modifica poza de profil')) return;
+    const uid = activeUserId;
+    const current = stateRef.current.users[uid];
+    if (!current || !current.avatarUrl) return;
+
+    setIsUploadingAvatar(true);
+    try {
+      if (supabase) {
+        await removeUserAvatarFromSupabase(supabase, uid);
+        await supabase
+          .from('profiles')
+          .update({
+            avatar_url: null,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', uid);
+      }
+
+      mutationEpochRef.current += 1;
+      setState((prev) => ({
+        ...prev,
+        users: {
+          ...prev.users,
+          [uid]: {
+            ...(prev.users[uid] || current),
+            avatarUrl: undefined,
+          },
+        },
+      }));
+
+      if (supabase) {
+        await pullSupabaseSnapshot();
+      }
+
+      emitBroadcastEvent({
+        senderTabId: TAB_INSTANCE_ID,
+        actorId: uid,
+        actorName: current.name,
+        eventType: 'profile_update',
+      });
+
+      addToast('Poza de profil a fost ștearsă', undefined, 'info');
+    } catch (err) {
+      addToast(
+        'Nu s-a putut șterge poza',
+        err instanceof Error ? err.message : undefined,
+        'warning'
+      );
+    } finally {
+      setIsUploadingAvatar(false);
+    }
+  }, [
+    requireCloudAuthIfActive,
+    activeUserId,
+    supabase,
+    pullSupabaseSnapshot,
+    emitBroadcastEvent,
+    addToast,
+  ]);
 
   const resetDemoData = useCallback(() => {
     const fresh = buildInitialState();
@@ -3307,6 +3504,9 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
       buildMatchShareData,
       copyMatchInvite,
       updateCurrentUserProfile,
+      isUploadingAvatar,
+      uploadCurrentUserAvatar,
+      removeCurrentUserAvatar,
       resetDemoData,
       toasts,
       addToast,
@@ -3383,6 +3583,9 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
       buildMatchShareData,
       copyMatchInvite,
       updateCurrentUserProfile,
+      isUploadingAvatar,
+      uploadCurrentUserAvatar,
+      removeCurrentUserAvatar,
       resetDemoData,
       toasts,
       addToast,
