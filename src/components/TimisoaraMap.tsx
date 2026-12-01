@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { LocateFixed, Globe, Map as MapIcon, Layers } from 'lucide-react';
-import type { UserGeoLocation, Venue } from '../types';
+import type { SportCategory, UserGeoLocation, Venue } from '../types';
 import { useSportly } from '../context/SportlyContext';
 import { getPinSvgGlyph, haversineMeters } from '../utils/sportConfig';
 
@@ -31,6 +31,10 @@ interface TimisoaraMapProps {
   isAddingVenueMode?: boolean;
   draftPinCoords?: { lat: number; lng: number } | null;
   onMapClickForNewVenue?: (lat: number, lng: number) => void;
+  compact?: boolean;
+  heightClassName?: string;
+  recenterSignal?: number;
+  activeSportIcon?: SportCategory;
 }
 
 interface VenueCluster {
@@ -111,7 +115,8 @@ function createVenueDivIcon(
   venue: Venue,
   isSelected: boolean,
   showLabel: boolean,
-  activeMatchesCount: number
+  activeMatchesCount: number,
+  preferredSport?: SportCategory
 ): L.DivIcon {
   const pinFill = venue.isFree ? '#10B981' : '#18181B';
   const pinStroke = isSelected
@@ -140,7 +145,11 @@ function createVenueDivIcon(
       ? `<span style="position:absolute;top:-6px;right:-8px;z-index:4;min-width:18px;height:18px;padding:0 4px;border-radius:9999px;background:#F59E0B;color:#FFFFFF;border:2px solid #FFFFFF;font-size:10px;font-weight:800;line-height:14px;display:inline-flex;align-items:center;justify-content:center;box-shadow:0 2px 5px rgba(0,0,0,0.3);pointer-events:none;">${activeMatchesCount}</span>`
       : '';
 
-  const glyphSvg = getPinSvgGlyph(venue.sports[0], glyphColor);
+  const resolvedSport =
+    preferredSport && venue.sports.includes(preferredSport)
+      ? preferredSport
+      : venue.sports[0];
+  const glyphSvg = getPinSvgGlyph(resolvedSport, glyphColor);
 
   const labelHtml = showLabel
     ? `<span style="position:absolute;top:34px;left:50%;transform:translateX(-50%);white-space:nowrap;padding:1.5px 6px;border-radius:9999px;font-size:10px;font-weight:700;line-height:1.25;background:${badgeBg};color:${badgeText};border:1px solid ${badgeBorder};box-shadow:0 2px 6px rgba(0,0,0,0.22);pointer-events:none;">${label}</span>`
@@ -211,10 +220,14 @@ export const TimisoaraMap: React.FC<TimisoaraMapProps> = ({
   isAddingVenueMode = false,
   draftPinCoords = null,
   onMapClickForNewVenue,
+  compact = false,
+  heightClassName,
+  recenterSignal = 0,
+  activeSportIcon,
 }) => {
   const { activeTab, theme } = useSportly();
   const [mapStyle, setMapStyle] = useState<'street' | 'satellite'>('street');
-  const [clusteringEnabled, setClusteringEnabled] = useState<boolean>(true);
+  const [clusteringEnabled, setClusteringEnabled] = useState<boolean>(!compact);
   const [zoomLevel, setZoomLevel] = useState<number>(DEFAULT_ZOOM);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -310,10 +323,10 @@ export const TimisoaraMap: React.FC<TimisoaraMapProps> = ({
     street.setUrl(theme === 'dark' ? CARTO_DARK_TILES : OSM_LIGHT_TILES);
   }, [theme]);
 
-  // Re-validate size whenever Map tab becomes active so pins never drift
+  // Re-validate size whenever Map or Create tab becomes active so pins never drift
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || activeTab !== 'map') return;
+    if (!map || (activeTab !== 'map' && activeTab !== 'create')) return;
     map.invalidateSize();
     const t = window.setTimeout(() => map.invalidateSize(), 150);
     return () => window.clearTimeout(t);
@@ -414,7 +427,8 @@ export const TimisoaraMap: React.FC<TimisoaraMapProps> = ({
           venue,
           isSelected,
           showLabel,
-          activeMatchCount
+          activeMatchCount,
+          activeSportIcon
         ),
         zIndexOffset: isSelected
           ? 900
@@ -468,6 +482,7 @@ export const TimisoaraMap: React.FC<TimisoaraMapProps> = ({
     zoomLevel,
     clusteringEnabled,
     isAddingVenueMode,
+    activeSportIcon,
   ]);
 
   // Render User Geolocation ("Poziția ta") Pin
@@ -541,10 +556,21 @@ export const TimisoaraMap: React.FC<TimisoaraMapProps> = ({
     const target = venues.find((v) => v.id === selectedVenueId);
     if (!target) return;
 
-    map.flyTo([target.lat, target.lng], Math.max(map.getZoom(), 17), {
-      duration: 0.55,
-    });
-  }, [flyToSignal, selectedVenueId, venues, isAddingVenueMode]);
+    map.flyTo(
+      [target.lat, target.lng],
+      Math.max(map.getZoom(), compact ? 15 : 17),
+      {
+        duration: 0.55,
+      }
+    );
+  }, [flyToSignal, selectedVenueId, venues, isAddingVenueMode, compact]);
+
+  // Reset to Timișoara overview when recenterSignal increments (e.g. sport changed)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || recenterSignal === 0) return;
+    map.flyTo(TIMISOARA_CENTER, DEFAULT_ZOOM, { duration: 0.5 });
+  }, [recenterSignal]);
 
   const handleRecenter = () => {
     const map = mapRef.current;
@@ -552,9 +578,15 @@ export const TimisoaraMap: React.FC<TimisoaraMapProps> = ({
     map.flyTo(TIMISOARA_CENTER, DEFAULT_ZOOM, { duration: 0.6 });
   };
 
+  const resolvedHeightCls =
+    heightClassName ||
+    (compact
+      ? 'h-[260px] sm:h-[310px]'
+      : 'h-[calc(100vh-270px)] min-h-[460px] max-h-[680px]');
+
   return (
     <div
-      className={`sportly-leaflet-wrapper relative z-10 isolate w-full h-[calc(100vh-270px)] min-h-[460px] max-h-[680px] rounded-2xl overflow-hidden border shadow-sport bg-zinc-100 dark:bg-zinc-900 ${
+      className={`sportly-leaflet-wrapper relative z-10 isolate w-full ${resolvedHeightCls} rounded-2xl overflow-hidden border shadow-sport bg-zinc-100 dark:bg-zinc-900 ${
         isAddingVenueMode
           ? 'sportly-add-cursor border-amber-400 ring-2 ring-amber-400/50'
           : 'border-zinc-200/85 dark:border-zinc-800'

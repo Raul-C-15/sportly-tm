@@ -15,9 +15,17 @@ import {
   X,
   UserPlus,
   LogIn,
+  Search,
+  Map as MapIcon,
+  ExternalLink,
 } from 'lucide-react';
 import { useSportly } from '../context/SportlyContext';
-import type { SkillLevel, SportCategory } from '../types';
+import type {
+  SkillLevel,
+  SportCategory,
+  Venue,
+  VenueCostFilter,
+} from '../types';
 import {
   SKILL_LEVELS,
   SKILL_STYLE,
@@ -26,10 +34,15 @@ import {
   SPORT_EQUIPMENT_PRESETS,
   TIMISOARA_NEIGHBORHOODS,
   calculateCostPerPlayer,
+  detectNearestNeighborhood,
+  formatDistanceMeters,
   formatRON,
   getRelativeOffsetISO,
+  haversineMeters,
+  isMatchPast,
   normalizeRevolutTag,
 } from '../utils/sportConfig';
+import { TimisoaraMap } from './TimisoaraMap';
 
 const CUSTOM_VENUE_VALUE = '__custom__';
 
@@ -68,10 +81,19 @@ const QUICK_TITLE_SUGGESTIONS: Record<SportCategory, string[]> = {
   ],
 };
 
+function normalizeSearch(value: string): string {
+  return value
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+}
+
 export const CreateMatchView: React.FC = () => {
   const {
     currentUser,
     venues,
+    matches,
+    userLocation,
     prefilledVenueId,
     clearPrefilledVenue,
     createMatch,
@@ -81,13 +103,23 @@ export const CreateMatchView: React.FC = () => {
     openAuthModal,
   } = useSportly();
 
-  const defaultVenue = venues[0];
+  const initialSport: SportCategory = 'Fotbal Sintetic';
+  const defaultVenue =
+    venues.find((v) => v.sports.includes(initialSport)) ?? venues[0];
 
-  const [sport, setSport] = useState<SportCategory>('Fotbal Sintetic');
+  const [sport, setSport] = useState<SportCategory>(initialSport);
   const [title, setTitle] = useState<string>('');
   const [venueId, setVenueId] = useState<string>(
     defaultVenue?.id ?? CUSTOM_VENUE_VALUE
   );
+
+  // Venue filtering & interactive map state
+  const [venueSearchQuery, setVenueSearchQuery] = useState<string>('');
+  const [venueCostFilter, setVenueCostFilter] =
+    useState<VenueCostFilter>('all');
+  const [showVenueMap, setShowVenueMap] = useState<boolean>(true);
+  const [mapFlySignal, setMapFlySignal] = useState<number>(0);
+  const [mapRecenterSignal, setMapRecenterSignal] = useState<number>(0);
 
   // Custom spot state
   const [customVenueName, setCustomVenueName] = useState<string>('');
@@ -96,6 +128,10 @@ export const CreateMatchView: React.FC = () => {
   );
   const [customAddress, setCustomAddress] = useState<string>('');
   const [customIsFree, setCustomIsFree] = useState<boolean>(true);
+  const [customPinCoords, setCustomPinCoords] = useState<{
+    lat: number;
+    lng: number;
+  } | null>(null);
 
   // Schedule & capacity state
   const [dateISO, setDateISO] = useState<string>(getRelativeOffsetISO(0));
@@ -138,9 +174,71 @@ export const CreateMatchView: React.FC = () => {
       if (!found.isFree) {
         setTotalCostInput(String(found.hourlyRate));
       }
+      setVenueSearchQuery('');
+      setVenueCostFilter('all');
+      setMapFlySignal((n) => n + 1);
     }
     clearPrefilledVenue();
   }, [prefilledVenueId, venues, clearPrefilledVenue]);
+
+  // Active match counts per venue for subtle badge context on the map
+  const activeMatchCountByVenueId = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const m of matches) {
+      if (!isMatchPast(m)) {
+        counts[m.venueId] = (counts[m.venueId] || 0) + 1;
+      }
+    }
+    return counts;
+  }, [matches]);
+
+  // Strictly filter courts by the selected sport!
+  const sportVenues = useMemo(() => {
+    const matching = venues.filter((v) => v.sports.includes(sport));
+    return [...matching].sort((a, b) => {
+      if (userLocation) {
+        const da = haversineMeters(
+          userLocation.lat,
+          userLocation.lng,
+          a.lat,
+          a.lng
+        );
+        const db = haversineMeters(
+          userLocation.lat,
+          userLocation.lng,
+          b.lat,
+          b.lng
+        );
+        if (Math.abs(da - db) > 50) return da - db;
+      }
+      const rank = (item: Venue) =>
+        item.source === 'custom' ? 0 : item.source === 'curated' ? 1 : 2;
+      const rDiff = rank(a) - rank(b);
+      if (rDiff !== 0) return rDiff;
+      return a.name.localeCompare(b.name, 'ro');
+    });
+  }, [venues, sport, userLocation]);
+
+  const freeSportVenuesCount = useMemo(
+    () => sportVenues.filter((v) => v.isFree).length,
+    [sportVenues]
+  );
+  const paidSportVenuesCount = sportVenues.length - freeSportVenuesCount;
+
+  const filteredSportVenues = useMemo(() => {
+    const q = normalizeSearch(venueSearchQuery.trim());
+    return sportVenues.filter((v) => {
+      if (venueCostFilter === 'free' && !v.isFree) return false;
+      if (venueCostFilter === 'paid' && v.isFree) return false;
+      if (q) {
+        const haystack = normalizeSearch(
+          `${v.name} ${v.neighborhood} ${v.address} ${v.surface}`
+        );
+        if (!haystack.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [sportVenues, venueCostFilter, venueSearchQuery]);
 
   const selectedVenue = useMemo(
     () =>
@@ -167,28 +265,44 @@ export const CreateMatchView: React.FC = () => {
     setTotalSpots(meta.defaultSpots);
     setAlreadyIn(meta.defaultAlreadyIn);
     setEquipmentLabels(SPORT_EQUIPMENT_PRESETS[nextSport].slice(0, 2));
+    setVenueSearchQuery('');
+    setVenueCostFilter('all');
+    setMapRecenterSignal((n) => n + 1);
 
     if (
       venueId !== CUSTOM_VENUE_VALUE &&
-      selectedVenue &&
-      !selectedVenue.sports.includes(nextSport)
+      (!selectedVenue || !selectedVenue.sports.includes(nextSport))
     ) {
-      const matchingVenue = venues.find((v) => v.sports.includes(nextSport));
-      if (matchingVenue) {
-        setVenueId(matchingVenue.id);
-        if (!matchingVenue.isFree) {
-          setTotalCostInput(String(matchingVenue.hourlyRate));
+      const nextMatching = venues
+        .filter((v) => v.sports.includes(nextSport))
+        .sort((a, b) => {
+          const rank = (item: Venue) =>
+            item.source === 'custom' ? 0 : item.source === 'curated' ? 1 : 2;
+          const rDiff = rank(a) - rank(b);
+          if (rDiff !== 0) return rDiff;
+          return a.name.localeCompare(b.name, 'ro');
+        });
+      const firstForSport = nextMatching[0];
+      if (firstForSport) {
+        setVenueId(firstForSport.id);
+        if (!firstForSport.isFree) {
+          setTotalCostInput(String(firstForSport.hourlyRate));
         }
+      } else {
+        setVenueId(CUSTOM_VENUE_VALUE);
       }
     }
   };
 
-  const handleVenueChange = (nextVenueId: string) => {
+  const handleVenueChange = (nextVenueId: string, flyOnMap = true) => {
     setVenueId(nextVenueId);
     if (nextVenueId !== CUSTOM_VENUE_VALUE) {
       const found = venues.find((v) => v.id === nextVenueId);
       if (found && !found.isFree) {
         setTotalCostInput(String(found.hourlyRate));
+      }
+      if (flyOnMap) {
+        setMapFlySignal((n) => n + 1);
       }
     }
     setErrors((prev) => {
@@ -197,6 +311,12 @@ export const CreateMatchView: React.FC = () => {
       delete copy.totalCost;
       return copy;
     });
+  };
+
+  const handleCustomMapPinClick = (lat: number, lng: number) => {
+    setCustomPinCoords({ lat, lng });
+    const detectedZone = detectNearestNeighborhood(lat, lng);
+    setCustomNeighborhood(detectedZone);
   };
 
   const adjustTotalSpots = (delta: number) => {
@@ -303,6 +423,8 @@ export const CreateMatchView: React.FC = () => {
               neighborhood: customNeighborhood,
               address: customAddress,
               isFree: customIsFree,
+              lat: customPinCoords?.lat,
+              lng: customPinCoords?.lng,
             }
           : undefined,
       isFree: isFreeMatch,
@@ -328,6 +450,8 @@ export const CreateMatchView: React.FC = () => {
     validNumericCost,
     alreadyIn
   );
+
+  const isCustomMode = venueId === CUSTOM_VENUE_VALUE;
 
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-5 pb-28 md:pb-14">
@@ -482,58 +606,283 @@ export const CreateMatchView: React.FC = () => {
           </div>
         </div>
 
-        {/* 3. Venue Selector */}
-        <div className="space-y-3 pt-4 border-t border-zinc-100 dark:border-zinc-800">
-          <label
-            htmlFor="venue-select"
-            className="block text-sm font-semibold text-zinc-900 dark:text-zinc-100"
-          >
-            3. Locația din Timișoara *
-          </label>
+        {/* 3. Sport-Filtered Venue Selector + Interactive Map Preview */}
+        <div className="space-y-3.5 pt-4 border-t border-zinc-100 dark:border-zinc-800">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                3. Terenul de {sport} *
+              </label>
+              <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">
+                {sportVenues.length}{' '}
+                {sportVenues.length === 1 ? 'teren' : 'terenuri'} în Timișoara
+              </span>
+            </div>
 
-          <select
-            id="venue-select"
-            value={venueId}
-            onChange={(e) => handleVenueChange(e.target.value)}
-            className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-800/50 text-sm font-medium text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 cursor-pointer"
-          >
-            {venues.map((v) => (
-              <option key={v.id} value={v.id}>
-                {v.name} ({v.neighborhood}) —{' '}
-                {v.isFree ? 'Gratis' : `${v.hourlyRate} RON/oră`}
-              </option>
-            ))}
-            <option value={CUSTOM_VENUE_VALUE}>
-              + Adaugă o locație personalizată...
-            </option>
-          </select>
-
-          {selectedVenue && (
-            <div className="rounded-xl p-3 bg-zinc-50 dark:bg-zinc-800/40 border border-zinc-200/80 dark:border-zinc-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div className="flex items-start gap-2">
-                <MapPin className="w-4 h-4 text-zinc-400 shrink-0 mt-0.5" />
-                <div>
-                  <p className="text-xs font-semibold text-zinc-800 dark:text-zinc-200">
-                    {selectedVenue.neighborhood} · {selectedVenue.surface}
-                  </p>
-                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                    {selectedVenue.address}
-                  </p>
-                </div>
-              </div>
-              <span
-                className={`self-start sm:self-auto px-2.5 py-0.5 rounded-full text-[11px] font-semibold shrink-0 ${
-                  selectedVenue.isFree
-                    ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
-                    : 'bg-zinc-200/80 dark:bg-zinc-700 text-zinc-800 dark:text-zinc-200'
+            <div className="flex items-center gap-1.5 self-start sm:self-auto">
+              <button
+                type="button"
+                onClick={() => setShowVenueMap((v) => !v)}
+                className={`min-h-[34px] px-3 py-1 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 border transition-all ${
+                  showVenueMap
+                    ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/35'
+                    : 'bg-zinc-50 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700 hover:border-zinc-300'
                 }`}
               >
-                {selectedVenue.isFree ? 'Gratis' : 'Cu plată'}
-              </span>
+                <MapIcon className="w-3.5 h-3.5" />
+                <span>{showVenueMap ? 'Ascunde harta' : 'Vezi pe hartă'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  if (isCustomMode) {
+                    const first = sportVenues[0];
+                    if (first) handleVenueChange(first.id, true);
+                  } else {
+                    handleVenueChange(CUSTOM_VENUE_VALUE, false);
+                    setShowVenueMap(true);
+                  }
+                }}
+                className={`min-h-[34px] px-3 py-1 rounded-xl text-xs font-semibold inline-flex items-center gap-1 border transition-all ${
+                  isCustomMode
+                    ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 border-zinc-900 dark:border-zinc-100'
+                    : 'bg-zinc-50 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700 hover:border-zinc-300'
+                }`}
+              >
+                {isCustomMode ? (
+                  <>
+                    <X className="w-3.5 h-3.5" />
+                    <span>Înapoi la terenuri</span>
+                  </>
+                ) : (
+                  <>
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Locație nouă</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+
+          {!isCustomMode && (
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+              <div className="relative flex-1">
+                <Search className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={venueSearchQuery}
+                  onChange={(e) => setVenueSearchQuery(e.target.value)}
+                  placeholder={`Caută teren de ${sport.toLowerCase()} sau zonă (ex: Rozelor, Baza 2)...`}
+                  aria-label={`Caută teren de ${sport}`}
+                  className="w-full min-h-[38px] pl-9 pr-8 py-1.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-800/50 focus:bg-white dark:focus:bg-zinc-900 text-xs sm:text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+                />
+                {venueSearchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setVenueSearchQuery('')}
+                    aria-label="Șterge căutarea terenului"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+
+              <div className="inline-flex items-center bg-zinc-100 dark:bg-zinc-800 p-1 rounded-xl shrink-0 self-start sm:self-auto">
+                {[
+                  {
+                    id: 'all' as VenueCostFilter,
+                    label: `Toate (${sportVenues.length})`,
+                  },
+                  {
+                    id: 'free' as VenueCostFilter,
+                    label: `Gratis (${freeSportVenuesCount})`,
+                  },
+                  {
+                    id: 'paid' as VenueCostFilter,
+                    label: `Plată (${paidSportVenuesCount})`,
+                  },
+                ].map((pill) => (
+                  <button
+                    key={pill.id}
+                    type="button"
+                    onClick={() => setVenueCostFilter(pill.id)}
+                    className={`min-h-[28px] px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all ${
+                      venueCostFilter === pill.id
+                        ? 'bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 shadow-sm'
+                        : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
+                    }`}
+                  >
+                    {pill.label}
+                  </button>
+                ))}
+              </div>
             </div>
           )}
 
-          {venueId === CUSTOM_VENUE_VALUE && (
+          {/* Interactive Map Preview (filtered strictly to the chosen sport!) */}
+          {showVenueMap && (
+            <div className="space-y-1.5">
+              <TimisoaraMap
+                compact
+                heightClassName="h-[250px] sm:h-[300px]"
+                venues={isCustomMode ? sportVenues : filteredSportVenues}
+                matchCountByVenueId={activeMatchCountByVenueId}
+                userLocation={userLocation}
+                userLocFlySignal={0}
+                selectedVenueId={isCustomMode ? null : venueId}
+                flyToSignal={mapFlySignal}
+                recenterSignal={mapRecenterSignal}
+                activeSportIcon={sport}
+                onSelectVenue={(pickedId) => {
+                  handleVenueChange(pickedId, true);
+                  window.setTimeout(() => {
+                    document
+                      .getElementById(`create-venue-opt-${pickedId}`)
+                      ?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+                  }, 50);
+                }}
+                isAddingVenueMode={isCustomMode}
+                draftPinCoords={customPinCoords}
+                onMapClickForNewVenue={handleCustomMapPinClick}
+              />
+              <p className="text-[11px] text-zinc-500 dark:text-zinc-400 px-1">
+                {isCustomMode
+                  ? 'Apasă pe hartă în locul terenului nou pentru a pune pin-ul exact (opțional).'
+                  : `Pe hartă apar doar terenurile de ${sport}. Apasă pe orice pin sau alege din lista de mai jos.`}
+              </p>
+            </div>
+          )}
+
+          {!isCustomMode ? (
+            <>
+              {/* Scrollable Sport-Filtered Courts List */}
+              {filteredSportVenues.length === 0 ? (
+                <div className="p-5 rounded-xl border border-dashed border-zinc-200 dark:border-zinc-800 text-center space-y-2">
+                  <p className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
+                    Niciun teren de {sport} găsit pentru filtrul curent.
+                  </p>
+                  <div className="flex items-center justify-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setVenueSearchQuery('');
+                        setVenueCostFilter('all');
+                      }}
+                      className="px-3 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-xs font-semibold text-zinc-700 dark:text-zinc-200"
+                    >
+                      Resetează căutarea
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleVenueChange(CUSTOM_VENUE_VALUE, false)
+                      }
+                      className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold"
+                    >
+                      + Adaugă locație nouă
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="max-h-[220px] overflow-y-auto rounded-xl border border-zinc-200/85 dark:border-zinc-800 divide-y divide-zinc-100 dark:divide-zinc-800/80 bg-zinc-50/50 dark:bg-zinc-900/60">
+                  {filteredSportVenues.map((v) => {
+                    const active = v.id === venueId;
+                    const distMeters = userLocation
+                      ? haversineMeters(
+                          userLocation.lat,
+                          userLocation.lng,
+                          v.lat,
+                          v.lng
+                        )
+                      : null;
+
+                    return (
+                      <button
+                        key={v.id}
+                        id={`create-venue-opt-${v.id}`}
+                        type="button"
+                        onClick={() => handleVenueChange(v.id, true)}
+                        className={`w-full px-3.5 py-2.5 flex items-center justify-between gap-3 text-left transition-colors ${
+                          active
+                            ? 'bg-emerald-500/10 dark:bg-emerald-500/15'
+                            : 'hover:bg-zinc-100/80 dark:hover:bg-zinc-800/60'
+                        }`}
+                      >
+                        <div className="flex items-start gap-2.5 min-w-0">
+                          <span
+                            className={`mt-0.5 w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${
+                              active
+                                ? 'bg-emerald-600 border-emerald-600 text-white'
+                                : 'border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900'
+                            }`}
+                          >
+                            {active && (
+                              <Check className="w-2.5 h-2.5 stroke-[3]" />
+                            )}
+                          </span>
+                          <div className="min-w-0">
+                            <p
+                              className={`text-xs sm:text-sm font-semibold truncate ${
+                                active
+                                  ? 'text-emerald-800 dark:text-emerald-300'
+                                  : 'text-zinc-900 dark:text-zinc-100'
+                              }`}
+                            >
+                              {v.name}
+                            </p>
+                            <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                              {v.neighborhood} · {v.surface}
+                              {distMeters !== null
+                                ? ` · ${formatDistanceMeters(distMeters)}`
+                                : ''}
+                            </p>
+                          </div>
+                        </div>
+
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[11px] font-semibold shrink-0 ${
+                            v.isFree
+                              ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
+                              : 'bg-zinc-200/70 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200'
+                          }`}
+                        >
+                          {v.isFree ? 'Gratis' : `${v.hourlyRate} RON/h`}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Selected Venue Confirmation Summary */}
+              {selectedVenue && (
+                <div className="rounded-xl p-3 bg-zinc-50 dark:bg-zinc-800/40 border border-zinc-200/80 dark:border-zinc-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="flex items-start gap-2 min-w-0">
+                    <MapPin className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-zinc-900 dark:text-zinc-100 truncate">
+                        Selectat: {selectedVenue.name}
+                      </p>
+                      <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                        {selectedVenue.neighborhood} · {selectedVenue.address}
+                      </p>
+                    </div>
+                  </div>
+                  <a
+                    href={`https://www.google.com/maps/search/?api=1&query=${selectedVenue.lat},${selectedVenue.lng}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="self-start sm:self-auto min-h-[30px] px-2.5 py-1 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-[11px] font-semibold text-zinc-700 dark:text-zinc-200 inline-flex items-center gap-1 shrink-0 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+                  >
+                    <span>Google Maps</span>
+                    <ExternalLink className="w-3 h-3 text-zinc-400" />
+                  </a>
+                </div>
+              )}
+            </>
+          ) : (
             <div className="rounded-xl bg-zinc-50 dark:bg-zinc-800/40 border border-zinc-200 dark:border-zinc-800 p-4 space-y-3">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
@@ -544,7 +893,7 @@ export const CreateMatchView: React.FC = () => {
                     type="text"
                     value={customVenueName}
                     onChange={(e) => setCustomVenueName(e.target.value)}
-                    placeholder="Ex: Teren Baza 1 Politehnica"
+                    placeholder={`Ex: Teren ${sport} Baza 1`}
                     className={`w-full min-h-[42px] px-3.5 py-2 rounded-xl border text-sm bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 ${
                       errors.customVenueName
                         ? 'border-rose-400 focus:ring-rose-400/40'
@@ -560,7 +909,7 @@ export const CreateMatchView: React.FC = () => {
 
                 <div>
                   <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">
-                    Cartier / Zonă
+                    Zona terenului
                   </label>
                   <select
                     value={customNeighborhood}
@@ -588,6 +937,13 @@ export const CreateMatchView: React.FC = () => {
                   className="w-full min-h-[42px] px-3.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
                 />
               </div>
+
+              {customPinCoords && (
+                <p className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+                  ✓ Pin plasat pe hartă ({customPinCoords.lat.toFixed(4)},{' '}
+                  {customPinCoords.lng.toFixed(4)})
+                </p>
+              )}
 
               <div className="grid grid-cols-2 gap-2 pt-1">
                 <button
