@@ -496,3 +496,13 @@ create policy "Participants insert match_invites"
         )
     )
   );
+
+-- ============================================================================
+-- 11. Reminder automat înainte de meci (pg_cron la fiecare 5 min, Europe/Bucharest)
+-- ============================================================================
+create extension if not exists pg_cron with schema pg_catalog;
+
+-- Job activ în cron.job: 'sportlytm-match-reminders' ('*/5 * * * *')
+-- Apelează private.dispatch_upcoming_match_reminders() care inserează idempotent
+-- în public.notifications (kind = 'reminder') cu ~90 min înainte de startul meciului
+-- și declanșează automat notificarea live + Web Push prin Edge Function push-notify.

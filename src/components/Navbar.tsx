@@ -15,6 +15,7 @@ import {
   BellRing,
   Send,
   UserPlus,
+  Clock,
 } from 'lucide-react';
 import { useSportly } from '../context/SportlyContext';
 import { Avatar } from './Avatar';
@@ -238,7 +239,7 @@ export const Navbar: React.FC = () => {
                         <div className="flex items-center justify-between gap-2">
                           <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                            <span>Alerte Push active</span>
+                            <span>Alerte Push &amp; reminder active</span>
                           </span>
                           <div className="flex items-center gap-1.5">
                             <button
@@ -264,7 +265,7 @@ export const Navbar: React.FC = () => {
                         <div className="flex items-center justify-between gap-2">
                           <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-zinc-600 dark:text-zinc-300">
                             <BellRing className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                            <span>Alerte pe telefon / ecran</span>
+                            <span>Alerte Push &amp; reminder meci</span>
                           </span>
                           <button
                             type="button"
@@ -334,7 +335,9 @@ export const Navbar: React.FC = () => {
                           }`}
                         >
                           <span className="w-7 h-7 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 flex items-center justify-center shrink-0 mt-0.5">
-                            {n.kind === 'invite' ? (
+                            {n.kind === 'reminder' ? (
+                              <Clock className="w-3.5 h-3.5 text-amber-500" />
+                            ) : n.kind === 'invite' ? (
                               <UserPlus className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                             ) : n.kind === 'chat' ? (
                               <MessageCircle className="w-3.5 h-3.5" />

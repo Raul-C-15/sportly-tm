@@ -69,6 +69,7 @@ export interface AppNotification {
     | 'chat'
     | 'calendar'
     | 'invite'
+    | 'reminder'
     | 'system';
 }
 
