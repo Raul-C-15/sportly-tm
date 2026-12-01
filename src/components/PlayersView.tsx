@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
   Search,
-  MapPin,
   X,
   RotateCcw,
   Users,
@@ -81,7 +80,7 @@ export const PlayersView: React.FC = () => {
           .map((s) => `${s.sport} ${s.customLabel || ''} ${s.level}`)
           .join(' ');
         const haystack = normalizeText(
-          `${player.name} ${player.neighborhood} ${player.favoriteSport} ${player.vibeTag} ${player.bio} ${sportsStr}`
+          `${player.name} ${player.favoriteSport} ${player.vibeTag} ${player.bio} ${sportsStr}`
         );
         if (!haystack.includes(q)) return false;
       }
@@ -129,7 +128,7 @@ export const PlayersView: React.FC = () => {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Caută nume, cartier sau sport..."
+              placeholder="Caută jucător după nume sau sport..."
               aria-label="Caută jucător în Timișoara"
               className="w-full min-h-[38px] pl-9 pr-8 py-1.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs sm:text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
             />
@@ -220,7 +219,7 @@ export const PlayersView: React.FC = () => {
             Niciun jucător găsit
           </h3>
           <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 mb-5">
-            Încearcă alt nume, cartier sau resetează filtrele active.
+            Încearcă alt nume sau resetează filtrele active.
           </p>
           <button
             type="button"
@@ -269,9 +268,8 @@ export const PlayersView: React.FC = () => {
                         )}
                       </div>
 
-                      <p className="text-xs text-zinc-500 dark:text-zinc-400 flex items-center gap-1 mt-0.5 truncate">
-                        <MapPin className="w-3 h-3 text-zinc-400 shrink-0" />
-                        <span className="truncate">{player.neighborhood}</span>
+                      <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5 truncate">
+                        {player.vibeTag}
                       </p>
                     </div>
                   </div>

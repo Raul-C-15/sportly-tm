@@ -1,7 +1,6 @@
 import React, { useEffect } from 'react';
 import {
   X,
-  MapPin,
   Clock,
   Trophy,
   CalendarCheck2,
@@ -107,10 +106,6 @@ export const PlayerProfileModal: React.FC = () => {
                   </span>
                 )}
               </div>
-              <p className="text-xs text-zinc-500 dark:text-zinc-400 flex items-center gap-1 mt-0.5">
-                <MapPin className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
-                <span>{player.neighborhood}, Timișoara</span>
-              </p>
               <span className="inline-block mt-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300">
                 {player.vibeTag}
               </span>

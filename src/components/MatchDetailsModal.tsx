@@ -1257,9 +1257,8 @@ export const MatchDetailsModal: React.FC = () => {
                                 )}
                             </div>
                             <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
-                              {player.neighborhood} ·{' '}
                               {matchingSportSkill
-                                ? matchingSportSkill.level
+                                ? `${match.sport} · ${matchingSportSkill.level}`
                                 : player.vibeTag}
                             </p>
                           </div>

@@ -76,7 +76,7 @@ export interface RegisterAccountInput {
   password?: string;
   name: string;
   age: number;
-  neighborhood: string;
+  neighborhood?: string;
   favoriteSport: SportCategory;
   avatarColor: AvatarColor;
 }
@@ -1100,7 +1100,7 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
       }));
       addToast(
         `Conectat ca ${targetUser.name}`,
-        `Cartier: ${targetUser.neighborhood} • Mod multi-user activ în acest tab.`,
+        'Mod multi-user activ în acest tab.',
         'success'
       );
     },
@@ -1111,6 +1111,7 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
     async (input: RegisterAccountInput): Promise<boolean> => {
       const cleanEmail = input.email.trim().toLowerCase();
       const cleanName = input.name.trim();
+      const resolvedZone = input.neighborhood?.trim() || 'Timișoara';
 
       if (supabase && input.password) {
         const { data, error } = await supabase.auth.signUp({
@@ -1119,7 +1120,7 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
           options: {
             data: {
               name: cleanName,
-              neighborhood: input.neighborhood,
+              neighborhood: resolvedZone,
               age: String(input.age),
               avatar_color: input.avatarColor,
               favorite_sport: input.favoriteSport,
@@ -1160,9 +1161,9 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
             email: cleanEmail,
             name: cleanName,
             age: input.age,
-            neighborhood: input.neighborhood,
+            neighborhood: resolvedZone,
             avatarColor: input.avatarColor,
-            bio: `Jucător din ${input.neighborhood}, pasionat de ${input.favoriteSport} și mișcare în Timișoara!`,
+            bio: `Pasionat de ${input.favoriteSport} și mișcare în Timișoara!`,
             preferredSports: [
               { sport: input.favoriteSport, level: 'Intermediar' },
             ],
@@ -1187,7 +1188,7 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
             email: cleanEmail,
             name: cleanName,
             age: input.age,
-            neighborhood: input.neighborhood,
+            neighborhood: resolvedZone,
             avatar_color: input.avatarColor,
             favorite_sport: input.favoriteSport,
             preferred_sports: [
@@ -1230,9 +1231,9 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
         email: cleanEmail,
         name: cleanName,
         age: input.age,
-        neighborhood: input.neighborhood,
+        neighborhood: resolvedZone,
         avatarColor: input.avatarColor,
-        bio: `Jucător din ${input.neighborhood}, pasionat de ${input.favoriteSport} și mișcare în Timișoara!`,
+        bio: `Pasionat de ${input.favoriteSport} și mișcare în Timișoara!`,
         preferredSports: [{ sport: input.favoriteSport, level: 'Intermediar' }],
         availability: 'Luni – Vineri după 18:30 & Weekend',
         vibeTag: 'Fair-play & energie bună',
@@ -1489,25 +1490,20 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
 
   // Geolocation
   const requestUserLocation = useCallback(() => {
-    const profileNeighborhood =
-      state.users[activeUserId]?.neighborhood || 'Complex Studențesc';
-    const fallbackCoords =
-      NEIGHBORHOOD_COORDS[profileNeighborhood] ?? TIMISOARA_CITY_CENTER;
-
-    const applyNeighborhoodFallback = (reason: string) => {
+    const applyCityCenterFallback = (reason: string) => {
       setUserLocation({
-        lat: fallbackCoords.lat,
-        lng: fallbackCoords.lng,
-        label: profileNeighborhood,
+        lat: TIMISOARA_CITY_CENTER.lat,
+        lng: TIMISOARA_CITY_CENTER.lng,
+        label: 'Centru Timișoara',
         isFallbackNeighborhood: true,
       });
       setIsLocatingUser(false);
-      addToast(`Reper activat: ${profileNeighborhood}`, reason, 'info');
+      addToast('Reper activat: Centru Timișoara', reason, 'info');
     };
 
     if (!('geolocation' in navigator)) {
-      applyNeighborhoodFallback(
-        `Browserul nu oferă GPS direct — calculăm distanțele față de cartierul tău (${profileNeighborhood}).`
+      applyCityCenterFallback(
+        'Browserul nu oferă GPS direct — am centrat distanțele pe Timișoara.'
       );
       return;
     }
@@ -1534,18 +1530,18 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
           setIsLocatingUser(false);
           addToast(
             'Poziția ta GPS a fost detectată!',
-            `Afișăm distanțele reale față de tine (${nearestZone}).`,
+            'Afișăm distanțele reale față de tine.',
             'success'
           );
         } else {
-          applyNeighborhoodFallback(
-            `Poziția GPS pare în afara Timișoarei — am centrat distanțele pe cartierul tău din profil (${profileNeighborhood}).`
+          applyCityCenterFallback(
+            'Poziția GPS pare în afara Timișoarei — am centrat distanțele pe oraș.'
           );
         }
       },
       () => {
-        applyNeighborhoodFallback(
-          `Permisiunea GPS este oprită — calculăm distanțele față de cartierul tău din profil (${profileNeighborhood}).`
+        applyCityCenterFallback(
+          'Permisiunea GPS este oprită — am centrat distanțele pe Timișoara.'
         );
       },
       {
@@ -1554,7 +1550,7 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
         maximumAge: 60000,
       }
     );
-  }, [state.users, activeUserId, addToast]);
+  }, [addToast]);
 
   const clearUserLocation = useCallback(() => {
     setUserLocation(null);

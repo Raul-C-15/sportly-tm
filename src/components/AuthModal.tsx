@@ -9,18 +9,13 @@ import {
   LogOut,
   Eye,
   EyeOff,
-  MapPin,
   Plus,
   User,
   ArrowRight,
 } from 'lucide-react';
 import type { AvatarColor, SportCategory } from '../types';
 import { useSportly } from '../context/SportlyContext';
-import {
-  AVATAR_PALETTE,
-  SPORT_CATEGORIES,
-  TIMISOARA_NEIGHBORHOODS,
-} from '../utils/sportConfig';
+import { AVATAR_PALETTE, SPORT_CATEGORIES } from '../utils/sportConfig';
 import { Avatar } from './Avatar';
 
 export const AuthModal: React.FC = () => {
@@ -54,9 +49,6 @@ export const AuthModal: React.FC = () => {
   const [regEmail, setRegEmail] = useState<string>('');
   const [regPassword, setRegPassword] = useState<string>('');
   const [regAge, setRegAge] = useState<string>('24');
-  const [regNeighborhood, setRegNeighborhood] = useState<string>(
-    TIMISOARA_NEIGHBORHOODS[0]
-  );
   const [regSport, setRegSport] = useState<SportCategory>('Fotbal Sintetic');
   const [regColor, setRegColor] = useState<AvatarColor>('emerald');
   const [regError, setRegError] = useState<string>('');
@@ -137,7 +129,6 @@ export const AuthModal: React.FC = () => {
       email: regEmail,
       password: regPassword || undefined,
       age: parsedAge,
-      neighborhood: regNeighborhood,
       favoriteSport: regSport,
       avatarColor: regColor,
     });
@@ -181,7 +172,7 @@ export const AuthModal: React.FC = () => {
                   {currentUser.name}
                 </h2>
                 <p className="text-xs text-zinc-500 dark:text-zinc-400 truncate">
-                  {currentUser.email || `${currentUser.neighborhood}, Timișoara`}
+                  {currentUser.email || currentUser.favoriteSport}
                 </p>
               </div>
             </div>
@@ -347,11 +338,8 @@ export const AuthModal: React.FC = () => {
                     <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 truncate">
                       {regName.trim() || 'Profilul tău'}
                     </p>
-                    <p className="text-[11px] text-zinc-500 dark:text-zinc-400 flex items-center gap-1 mt-0.5 truncate">
-                      <MapPin className="w-3 h-3 shrink-0" />
-                      <span>
-                        {regNeighborhood} · {regSport}
-                      </span>
+                    <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5 truncate">
+                      {regSport}
                     </p>
                   </div>
                 </div>
@@ -453,42 +441,23 @@ export const AuthModal: React.FC = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5">
-                <div>
-                  <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">
-                    Cartier
-                  </label>
-                  <select
-                    value={regNeighborhood}
-                    onChange={(e) => setRegNeighborhood(e.target.value)}
-                    className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-800/50 text-xs font-medium text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
-                  >
-                    {TIMISOARA_NEIGHBORHOODS.map((z) => (
-                      <option key={z} value={z}>
-                        {z}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">
-                    Sport preferat
-                  </label>
-                  <select
-                    value={regSport}
-                    onChange={(e) =>
-                      setRegSport(e.target.value as SportCategory)
-                    }
-                    className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-800/50 text-xs font-medium text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
-                  >
-                    {SPORT_CATEGORIES.map((s) => (
-                      <option key={s} value={s}>
-                        {s}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+              <div>
+                <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">
+                  Sport preferat
+                </label>
+                <select
+                  value={regSport}
+                  onChange={(e) =>
+                    setRegSport(e.target.value as SportCategory)
+                  }
+                  className="w-full min-h-[42px] px-3.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-800/50 text-xs font-medium text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+                >
+                  {SPORT_CATEGORIES.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <button
@@ -604,7 +573,7 @@ export const AuthModal: React.FC = () => {
                                 {u.name}
                               </p>
                               <p className="text-[11px] text-zinc-500 truncate">
-                                {u.neighborhood}
+                                {u.favoriteSport}
                               </p>
                             </div>
                           </div>
