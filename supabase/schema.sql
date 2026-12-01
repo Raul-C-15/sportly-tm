@@ -443,3 +443,56 @@ create policy "Users delete own avatar objects"
     bucket_id = 'avatars'
     and (storage.foldername(name))[1] = (select auth.uid())::text
   );
+
+-- ============================================================================
+-- 10. Invitații directe la meci (public.match_invites + trigger notificare & Push)
+-- ============================================================================
+create table if not exists public.match_invites (
+  id uuid primary key default gen_random_uuid(),
+  match_id text not null references public.matches(id) on delete cascade,
+  sender_id text not null,
+  recipient_id text not null,
+  created_at bigint not null default (extract(epoch from now()) * 1000)::bigint,
+  unique (match_id, sender_id, recipient_id)
+);
+
+create index if not exists idx_match_invites_sender_id
+  on public.match_invites (sender_id);
+
+create index if not exists idx_match_invites_recipient_id
+  on public.match_invites (recipient_id);
+
+revoke all on table public.match_invites from public, anon;
+grant select, insert on table public.match_invites to authenticated;
+alter table public.match_invites enable row level security;
+
+create policy "Users read own sent or received match_invites"
+  on public.match_invites for select
+  to authenticated
+  using (
+    (select auth.uid())::text = sender_id
+    or (select auth.uid())::text = recipient_id
+  );
+
+create policy "Participants insert match_invites"
+  on public.match_invites for insert
+  to authenticated
+  with check (
+    (select auth.uid())::text = sender_id
+    and sender_id <> recipient_id
+    and recipient_id not like 'user-%'
+    and exists (
+      select 1
+      from public.matches m
+      where m.id = match_id
+        and (
+          m.host_id = (select auth.uid())::text
+          or exists (
+            select 1
+            from public.match_participants mp
+            where mp.match_id = match_id
+              and mp.user_id = (select auth.uid())::text
+          )
+        )
+    )
+  );

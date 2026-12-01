@@ -449,6 +449,8 @@ interface SportlyContextValue {
     whatsappUrl: string;
   } | null;
   copyMatchInvite: (matchId: string) => Promise<void>;
+  hasInvitedPlayerToMatch: (recipientId: string, matchId: string) => boolean;
+  sendMatchInvite: (recipientId: string, matchId: string) => Promise<boolean>;
   updateCurrentUserProfile: (updates: Partial<PlayerProfile>) => void;
   isUploadingAvatar: boolean;
   uploadCurrentUserAvatar: (file: File) => Promise<boolean>;
@@ -508,6 +510,7 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
   const [isPushEnabled, setIsPushEnabled] = useState<boolean>(false);
   const [isPushBusy, setIsPushBusy] = useState<boolean>(false);
   const [isUploadingAvatar, setIsUploadingAvatar] = useState<boolean>(false);
+  const [sentInviteKeys, setSentInviteKeys] = useState<string[]>([]);
   const [inspectedPlayerId, setInspectedPlayerId] = useState<string | null>(
     getInitialPlayerIdFromUrl
   );
@@ -686,6 +689,20 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
     }
 
     void pullCloudNotifications(cloudAuthUserId);
+
+    void supabase
+      .from('match_invites')
+      .select('match_id, recipient_id')
+      .eq('sender_id', cloudAuthUserId)
+      .then(({ data }) => {
+        if (Array.isArray(data)) {
+          setSentInviteKeys(
+            data.map(
+              (row) => `${String(row.match_id)}::${String(row.recipient_id)}`
+            )
+          );
+        }
+      });
 
     void getActivePushSubscription().then(async (existingSub) => {
       if (!existingSub) {
@@ -2924,6 +2941,100 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
     ]
   );
 
+  const hasInvitedPlayerToMatch = useCallback(
+    (recipientId: string, matchId: string): boolean => {
+      return sentInviteKeys.includes(`${matchId}::${recipientId}`);
+    },
+    [sentInviteKeys]
+  );
+
+  const sendMatchInvite = useCallback(
+    async (recipientId: string, matchId: string): Promise<boolean> => {
+      if (!requireCloudAuthIfActive('a invita un jucător la meci')) {
+        return false;
+      }
+
+      const senderId = activeUserId;
+      if (!recipientId || recipientId === senderId) return false;
+
+      const match = stateRef.current.matches.find((m) => m.id === matchId);
+      if (!match) {
+        addToast('Meciul nu mai este disponibil', undefined, 'warning');
+        return false;
+      }
+
+      if (isMatchPast(match)) {
+        addToast('Acest meci s-a încheiat deja', undefined, 'info');
+        return false;
+      }
+
+      if (
+        match.hostId === recipientId ||
+        match.playerIds.includes(recipientId)
+      ) {
+        addToast('Jucătorul este deja înscris la acest meci', undefined, 'info');
+        return false;
+      }
+
+      const joinedCount = match.playerIds.length + match.guestFriendsCount;
+      if (joinedCount >= match.totalSpots) {
+        addToast('Meciul este deja complet', undefined, 'warning');
+        return false;
+      }
+
+      const key = `${matchId}::${recipientId}`;
+      const recipientName =
+        stateRef.current.users[recipientId]?.name || 'Jucătorul';
+      const senderName =
+        stateRef.current.users[senderId]?.name || 'Un jucător';
+
+      if (supabase) {
+        const { error } = await supabase.from('match_invites').upsert(
+          {
+            match_id: matchId,
+            sender_id: senderId,
+            recipient_id: recipientId,
+          },
+          { onConflict: 'match_id,sender_id,recipient_id', ignoreDuplicates: true }
+        );
+
+        if (error) {
+          addToast(
+            'Nu s-a putut trimite invitația',
+            error.message,
+            'warning'
+          );
+          return false;
+        }
+      } else {
+        const existingTargetNotifs = loadNotificationsForUser(recipientId);
+        const newNotif: AppNotification = {
+          id: `notif-inv-${Date.now()}`,
+          title: `${senderName} te invită la ${match.sport}!`,
+          body: `„${match.title}” · ${match.venueName} (${match.time}). Apasă pentru detalii!`,
+          matchId: match.id,
+          read: false,
+          createdAt: Date.now(),
+          kind: 'invite',
+        };
+        saveNotificationsForUser(recipientId, [
+          newNotif,
+          ...existingTargetNotifs,
+        ]);
+      }
+
+      setSentInviteKeys((prev) => (prev.includes(key) ? prev : [...prev, key]));
+
+      addToast(
+        `Invitație trimisă lui ${recipientName.split(' ')[0]}! ✓`,
+        `A primit notificare pentru „${match.title}”.`,
+        'success'
+      );
+      return true;
+    },
+    [requireCloudAuthIfActive, activeUserId, supabase, addToast]
+  );
+
   const buildMatchShareData = useCallback(
     (matchId: string) => {
       const match = state.matches.find((m) => m.id === matchId);
@@ -3658,6 +3769,8 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
       addMatchMessage,
       buildMatchShareData,
       copyMatchInvite,
+      hasInvitedPlayerToMatch,
+      sendMatchInvite,
       updateCurrentUserProfile,
       isUploadingAvatar,
       uploadCurrentUserAvatar,
@@ -3742,6 +3855,8 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
       addMatchMessage,
       buildMatchShareData,
       copyMatchInvite,
+      hasInvitedPlayerToMatch,
+      sendMatchInvite,
       updateCurrentUserProfile,
       isUploadingAvatar,
       uploadCurrentUserAvatar,

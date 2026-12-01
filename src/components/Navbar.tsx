@@ -14,6 +14,7 @@ import {
   Moon,
   BellRing,
   Send,
+  UserPlus,
 } from 'lucide-react';
 import { useSportly } from '../context/SportlyContext';
 import { Avatar } from './Avatar';
@@ -333,7 +334,9 @@ export const Navbar: React.FC = () => {
                           }`}
                         >
                           <span className="w-7 h-7 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 flex items-center justify-center shrink-0 mt-0.5">
-                            {n.kind === 'chat' ? (
+                            {n.kind === 'invite' ? (
+                              <UserPlus className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                            ) : n.kind === 'chat' ? (
                               <MessageCircle className="w-3.5 h-3.5" />
                             ) : n.kind === 'join' || n.kind === 'full' ? (
                               <Users className="w-3.5 h-3.5" />

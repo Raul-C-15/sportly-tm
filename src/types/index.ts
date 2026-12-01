@@ -62,7 +62,14 @@ export interface AppNotification {
   openChat?: boolean;
   read: boolean;
   createdAt: number;
-  kind: 'join' | 'full' | 'spot_open' | 'chat' | 'calendar' | 'system';
+  kind:
+    | 'join'
+    | 'full'
+    | 'spot_open'
+    | 'chat'
+    | 'calendar'
+    | 'invite'
+    | 'system';
 }
 
 export interface VenueStatusReport {

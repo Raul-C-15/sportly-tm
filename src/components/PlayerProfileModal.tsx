@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   X,
   Clock,
@@ -6,6 +6,11 @@ import {
   CalendarCheck2,
   UserCheck,
   Share2,
+  UserPlus,
+  Send,
+  Check,
+  Plus,
+  Loader2,
 } from 'lucide-react';
 import type { PlayerProfile } from '../types';
 import { useSportly } from '../context/SportlyContext';
@@ -26,9 +31,22 @@ export const PlayerProfileModal: React.FC = () => {
     users,
     matches,
     currentUserId,
+    isSupabaseCloudActive,
+    isCloudAuthenticated,
+    openAuthModal,
+    hasInvitedPlayerToMatch,
+    sendMatchInvite,
     openMatchDetails,
     setActiveTab,
   } = useSportly();
+
+  const [invitePickerOpen, setInvitePickerOpen] = useState<boolean>(false);
+  const [sendingMatchId, setSendingMatchId] = useState<string | null>(null);
+
+  useEffect(() => {
+    setInvitePickerOpen(false);
+    setSendingMatchId(null);
+  }, [inspectedPlayerId]);
 
   const fallbackPlayer: PlayerProfile | undefined = inspectedPlayerId
     ? {
@@ -79,6 +97,39 @@ export const PlayerProfileModal: React.FC = () => {
     (m) => m.hostId === player.id
   ).length;
   const totalPlayed = player.matchesPlayedBase + allPlayerMatches.length;
+
+  const myInvitableMatches = matches
+    .filter((m) => {
+      if (isMatchPast(m)) return false;
+      const iAmInMatch =
+        m.hostId === currentUserId || m.playerIds.includes(currentUserId);
+      if (!iAmInMatch) return false;
+      const targetAlreadyIn =
+        m.hostId === player.id || m.playerIds.includes(player.id);
+      if (targetAlreadyIn) return false;
+      const spotsFilled = m.playerIds.length + m.guestFriendsCount;
+      return spotsFilled < m.totalSpots;
+    })
+    .sort(
+      (a, b) =>
+        getMatchStartTimestamp(a.dateISO, a.time) -
+        getMatchStartTimestamp(b.dateISO, b.time)
+    );
+
+  const handleOpenInviteSection = () => {
+    if (isSupabaseCloudActive && !isCloudAuthenticated) {
+      closePlayerProfile();
+      openAuthModal('register');
+      return;
+    }
+    setInvitePickerOpen((v) => !v);
+  };
+
+  const handleSendInvite = async (matchId: string) => {
+    setSendingMatchId(matchId);
+    await sendMatchInvite(player.id, matchId);
+    setSendingMatchId(null);
+  };
 
   return (
     <div
@@ -146,6 +197,111 @@ export const PlayerProfileModal: React.FC = () => {
 
         {/* Scrollable Body */}
         <div className="p-5 sm:p-6 overflow-y-auto space-y-5">
+          {/* Expandable Invite to Match Picker */}
+          {!isMe && invitePickerOpen && (
+            <div className="p-4 rounded-2xl bg-emerald-500/[0.06] dark:bg-emerald-500/10 border border-emerald-500/30 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5">
+                  <UserPlus className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                  <span>
+                    Invită pe {player.name.split(' ')[0]} la un meci activ
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setInvitePickerOpen(false)}
+                  className="text-xs text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200"
+                >
+                  Închide
+                </button>
+              </div>
+
+              {myInvitableMatches.length === 0 ? (
+                <div className="space-y-2.5">
+                  <p className="text-xs text-zinc-600 dark:text-zinc-300 leading-relaxed">
+                    Nu ai momentan un meci activ cu locuri libere în care{' '}
+                    {player.name.split(' ')[0]} să nu fie deja înscris(ă).
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      closePlayerProfile();
+                      setActiveTab('create');
+                    }}
+                    className="min-h-[36px] px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Creează un meci nou</span>
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {myInvitableMatches.map((m) => {
+                    const alreadyInvited = hasInvitedPlayerToMatch(
+                      player.id,
+                      m.id
+                    );
+                    const isSending = sendingMatchId === m.id;
+                    const spotsLeft = Math.max(
+                      0,
+                      m.totalSpots - (m.playerIds.length + m.guestFriendsCount)
+                    );
+                    const Icon = SPORT_CONFIG[m.sport].icon;
+
+                    return (
+                      <div
+                        key={m.id}
+                        className="p-2.5 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 flex items-center justify-between gap-2.5"
+                      >
+                        <div className="flex items-start gap-2.5 min-w-0">
+                          <Icon
+                            className={`w-4 h-4 shrink-0 mt-0.5 ${SPORT_CONFIG[m.sport].iconColor}`}
+                          />
+                          <div className="min-w-0">
+                            <p className="text-xs font-bold text-zinc-900 dark:text-zinc-100 truncate">
+                              {m.title}
+                            </p>
+                            <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                              {m.venueName} ·{' '}
+                              {formatMatchDateTime(
+                                m.dateISO,
+                                m.time,
+                                m.displayDayHint
+                              )}{' '}
+                              · {spotsLeft}{' '}
+                              {spotsLeft === 1 ? 'loc liber' : 'libere'}
+                            </p>
+                          </div>
+                        </div>
+
+                        {alreadyInvited ? (
+                          <span className="min-h-[32px] px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 text-[11px] font-semibold inline-flex items-center gap-1 shrink-0">
+                            <Check className="w-3 h-3 stroke-[2.5]" />
+                            <span>Invitat</span>
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={isSending}
+                            onClick={() => void handleSendInvite(m.id)}
+                            className="min-h-[32px] px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white text-[11px] font-semibold inline-flex items-center gap-1 shrink-0 transition-colors"
+                          >
+                            {isSending ? (
+                              <Loader2 className="w-3 h-3 animate-spin" />
+                            ) : (
+                              <Send className="w-3 h-3" />
+                            )}
+                            <span>Trimite</span>
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
           {/* 3-Stat Row */}
           <div className="grid grid-cols-3 gap-2.5">
             <div className="p-3 rounded-xl bg-zinc-50 dark:bg-zinc-800/40 border border-zinc-200/70 dark:border-zinc-800 text-center">
@@ -295,27 +451,51 @@ export const PlayerProfileModal: React.FC = () => {
         </div>
 
         {/* Footer */}
-        <div className="p-4 border-t border-zinc-100 dark:border-zinc-800 bg-white dark:bg-zinc-900 flex items-center justify-end gap-2">
-          {isMe && (
+        <div className="p-4 border-t border-zinc-100 dark:border-zinc-800 bg-white dark:bg-zinc-900 flex items-center justify-between gap-2">
+          <div>
+            {!isMe && (
+              <button
+                type="button"
+                onClick={handleOpenInviteSection}
+                className={`min-h-[40px] px-4 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition-all ${
+                  invitePickerOpen
+                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/35'
+                    : 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm'
+                }`}
+              >
+                <UserPlus className="w-3.5 h-3.5" />
+                <span>
+                  Invită la meci
+                  {myInvitableMatches.length > 0
+                    ? ` (${myInvitableMatches.length})`
+                    : ''}
+                </span>
+              </button>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2">
+            {isMe && (
+              <button
+                type="button"
+                onClick={() => {
+                  closePlayerProfile();
+                  setActiveTab('profile');
+                }}
+                className="min-h-[40px] px-3.5 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200/70 dark:hover:bg-zinc-700 text-zinc-800 dark:text-zinc-200 text-xs font-semibold inline-flex items-center gap-1.5"
+              >
+                <UserCheck className="w-3.5 h-3.5" />
+                <span>Editează profilul meu</span>
+              </button>
+            )}
             <button
               type="button"
-              onClick={() => {
-                closePlayerProfile();
-                setActiveTab('profile');
-              }}
-              className="min-h-[40px] px-3.5 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200/70 dark:hover:bg-zinc-700 text-zinc-800 dark:text-zinc-200 text-xs font-semibold inline-flex items-center gap-1.5"
+              onClick={closePlayerProfile}
+              className="min-h-[40px] px-4 py-2 rounded-xl bg-zinc-900 dark:bg-zinc-100 hover:bg-zinc-800 dark:hover:bg-white text-white dark:text-zinc-900 text-xs font-semibold transition-colors"
             >
-              <UserCheck className="w-3.5 h-3.5" />
-              <span>Editează profilul meu</span>
+              Închide
             </button>
-          )}
-          <button
-            type="button"
-            onClick={closePlayerProfile}
-            className="min-h-[40px] px-4 py-2 rounded-xl bg-zinc-900 dark:bg-zinc-100 hover:bg-zinc-800 dark:hover:bg-white text-white dark:text-zinc-900 text-xs font-semibold transition-colors"
-          >
-            Închide
-          </button>
+          </div>
         </div>
       </div>
     </div>
