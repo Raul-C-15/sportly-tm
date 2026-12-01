@@ -18,6 +18,7 @@ import {
 } from '../data/mockData';
 import {
   clearRuntimeSupabaseConfig,
+  consumeInitialRecoveryFlag,
   getSupabaseClient,
   resolveSupabaseConfig,
   saveRuntimeSupabaseConfig,
@@ -382,6 +383,11 @@ interface SportlyContextValue {
   switchLocalUser: (userId: string) => void;
   registerAccount: (input: RegisterAccountInput) => Promise<boolean>;
   signInAccount: (email: string, password?: string) => Promise<boolean>;
+  isPasswordRecoveryMode: boolean;
+  openPasswordChangeModal: () => void;
+  cancelPasswordRecoveryMode: () => void;
+  requestPasswordResetEmail: (email: string) => Promise<boolean>;
+  updateAccountPassword: (newPassword: string) => Promise<boolean>;
   sendMagicLinkEmail: (email: string) => Promise<boolean>;
   signInWithGoogleOAuth: () => Promise<void>;
   signOutCloudSession: () => Promise<void>;
@@ -466,6 +472,9 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
   const [state, setState] = useState<SportlyPersistedState>(loadPersistedState);
   const [supabaseConnVersion, setSupabaseConnVersion] = useState<number>(0);
   const [cloudAuthUserId, setCloudAuthUserId] = useState<string | null>(null);
+  const [isPasswordRecoveryMode, setIsPasswordRecoveryMode] = useState<boolean>(
+    consumeInitialRecoveryFlag
+  );
   const [authModalOpen, setAuthModalOpen] = useState<boolean>(false);
   const [authModalInitialTab, setAuthModalInitialTab] = useState<
     'register' | 'login'
@@ -1221,6 +1230,35 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
 
     void pullSupabaseSnapshot();
 
+    if (isPasswordRecoveryMode) {
+      setAuthModalOpen(true);
+    }
+
+    try {
+      const searchParams = new URLSearchParams(window.location.search);
+      const tokenHash = searchParams.get('token_hash');
+      const otpType = searchParams.get('type');
+      if (tokenHash && otpType === 'recovery') {
+        void supabase.auth
+          .verifyOtp({
+            type: 'recovery',
+            token_hash: tokenHash,
+          })
+          .then(({ error }) => {
+            const cleanedUrl = new URL(window.location.href);
+            cleanedUrl.searchParams.delete('token_hash');
+            cleanedUrl.searchParams.delete('type');
+            window.history.replaceState({}, '', cleanedUrl.toString());
+            if (!error) {
+              setIsPasswordRecoveryMode(true);
+              setAuthModalOpen(true);
+            }
+          });
+      }
+    } catch {
+      // ignore URL parsing issues
+    }
+
     void supabase.auth.getSession().then(({ data }) => {
       const uid = data.session?.user?.id ?? null;
       setCloudAuthUserId(uid);
@@ -1250,7 +1288,11 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
     });
 
     const { data: authSub } = supabase.auth.onAuthStateChange(
-      async (_event, session) => {
+      async (event, session) => {
+        if (event === 'PASSWORD_RECOVERY') {
+          setIsPasswordRecoveryMode(true);
+          setAuthModalOpen(true);
+        }
         setCloudAuthUserId(session?.user?.id ?? null);
         if (session?.user) {
           const uid = session.user.id;
@@ -1367,12 +1409,22 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const closeAuthModal = useCallback(() => {
     pendingJoinMatchIdRef.current = null;
+    setIsPasswordRecoveryMode(false);
     try {
       window.sessionStorage.setItem(WELCOME_DISMISSED_SESSION_KEY, '1');
     } catch {
       // ignore
     }
     setAuthModalOpen(false);
+  }, []);
+
+  const openPasswordChangeModal = useCallback(() => {
+    setIsPasswordRecoveryMode(true);
+    setAuthModalOpen(true);
+  }, []);
+
+  const cancelPasswordRecoveryMode = useCallback(() => {
+    setIsPasswordRecoveryMode(false);
   }, []);
 
   const completePendingJoinIfAny = useCallback(
@@ -1711,6 +1763,104 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
       completePendingJoinIfAny,
       pullSupabaseSnapshot,
     ]
+  );
+
+  const requestPasswordResetEmail = useCallback(
+    async (email: string): Promise<boolean> => {
+      const cleanEmail = email.trim().toLowerCase();
+      if (!cleanEmail || !cleanEmail.includes('@')) {
+        addToast(
+          'Email invalid',
+          'Introdu adresa de email asociată contului tău.',
+          'warning'
+        );
+        return false;
+      }
+
+      if (!supabase) {
+        addToast(
+          'Mod local activ',
+          'În modul local nu este necesară parolă — te poți conecta direct cu emailul.',
+          'info'
+        );
+        return false;
+      }
+
+      const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
+        redirectTo: window.location.origin,
+      });
+
+      if (error) {
+        const lower = error.message.toLowerCase();
+        const roMsg = lower.includes('rate limit')
+          ? 'Prea multe cereri într-un timp scurt. Așteaptă câteva minute și încearcă din nou.'
+          : error.message;
+        addToast('Nu am putut trimite linkul', roMsg, 'warning');
+        return false;
+      }
+
+      addToast(
+        'Link de resetare trimis pe email! ✉️',
+        `Verifică inbox-ul (și Spam) pentru ${cleanEmail}.`,
+        'success'
+      );
+      return true;
+    },
+    [supabase, addToast]
+  );
+
+  const updateAccountPassword = useCallback(
+    async (newPassword: string): Promise<boolean> => {
+      if (newPassword.length < 6) {
+        addToast(
+          'Parolă prea scurtă',
+          'Alege o parolă de cel puțin 6 caractere.',
+          'warning'
+        );
+        return false;
+      }
+
+      if (!supabase) {
+        setIsPasswordRecoveryMode(false);
+        return true;
+      }
+
+      const { error } = await supabase.auth.updateUser({
+        password: newPassword,
+      });
+
+      if (error) {
+        const lower = error.message.toLowerCase();
+        const roMsg = lower.includes('different from the old password')
+          ? 'Parola nouă trebuie să fie diferită de parola veche.'
+          : lower.includes('session')
+          ? 'Linkul de recuperare a expirat. Cere un link nou pe email.'
+          : error.message;
+        addToast('Nu s-a putut actualiza parola', roMsg, 'warning');
+        return false;
+      }
+
+      setIsPasswordRecoveryMode(false);
+      try {
+        if (window.location.hash.includes('access_token')) {
+          window.history.replaceState(
+            {},
+            '',
+            window.location.pathname + window.location.search
+          );
+        }
+      } catch {
+        // ignore
+      }
+
+      addToast(
+        'Parola a fost actualizată cu succes! ✓',
+        'Ești conectat în contul tău SportlyTM.',
+        'success'
+      );
+      return true;
+    },
+    [supabase, addToast]
   );
 
   const sendMagicLinkEmail = useCallback(
@@ -3452,6 +3602,11 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
       switchLocalUser,
       registerAccount,
       signInAccount,
+      isPasswordRecoveryMode,
+      openPasswordChangeModal,
+      cancelPasswordRecoveryMode,
+      requestPasswordResetEmail,
+      updateAccountPassword,
       sendMagicLinkEmail,
       signInWithGoogleOAuth,
       signOutCloudSession,
@@ -3532,6 +3687,11 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
       switchLocalUser,
       registerAccount,
       signInAccount,
+      isPasswordRecoveryMode,
+      openPasswordChangeModal,
+      cancelPasswordRecoveryMode,
+      requestPasswordResetEmail,
+      updateAccountPassword,
       sendMagicLinkEmail,
       signInWithGoogleOAuth,
       signOutCloudSession,

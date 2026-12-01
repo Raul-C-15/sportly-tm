@@ -2,6 +2,26 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
 export const RUNTIME_SUPABASE_STORAGE_KEY = 'sportlytm_supabase_runtime_cfg_v1';
 
+let initialRecoveryDetected = (() => {
+  if (typeof window === 'undefined') return false;
+  try {
+    const hash = window.location.hash || '';
+    const search = window.location.search || '';
+    return (
+      hash.includes('type=recovery') ||
+      new URLSearchParams(search).get('type') === 'recovery'
+    );
+  } catch {
+    return false;
+  }
+})();
+
+export function consumeInitialRecoveryFlag(): boolean {
+  const detected = initialRecoveryDetected;
+  initialRecoveryDetected = false;
+  return detected;
+}
+
 export interface SupabaseConnectionConfig {
   url: string;
   anonKey: string;
@@ -78,6 +98,7 @@ export function getSupabaseClient(): SupabaseClient | null {
     auth: {
       persistSession: true,
       autoRefreshToken: true,
+      detectSessionInUrl: true,
     },
   });
   return cachedClient;
