@@ -180,9 +180,23 @@ export const MatchDetailsModal: React.FC = () => {
   );
   const costAtFull = calculateCostPerPlayer(match.totalCost, match.totalSpots);
 
-  const joinedProfiles = match.playerIds
-    .map((id) => users[id])
-    .filter(Boolean);
+  const hostProfile = users[match.hostId];
+  const joinedProfiles = match.playerIds.map(
+    (id) =>
+      users[id] ?? {
+        id,
+        name: 'Jucător SportlyTM',
+        age: 25,
+        neighborhood: 'Timișoara',
+        avatarColor: 'emerald' as const,
+        bio: 'Membru în comunitatea SportlyTM.',
+        preferredSports: [{ sport: match.sport, level: match.skillLevel }],
+        availability: 'Seara & Weekend',
+        vibeTag: 'Fair-play',
+        matchesPlayedBase: 1,
+        favoriteSport: match.sport,
+      }
+  );
 
   const googleMapsUrl = venue
     ? `https://www.google.com/maps/search/?api=1&query=${venue.lat},${venue.lng}`
@@ -350,6 +364,18 @@ export const MatchDetailsModal: React.FC = () => {
                 </span>
                 <span className="text-zinc-300 dark:text-zinc-700">·</span>
                 <span className="truncate">{match.venueName}</span>
+                {hostProfile && (
+                  <>
+                    <span className="text-zinc-300 dark:text-zinc-700">·</span>
+                    <button
+                      type="button"
+                      onClick={() => openPlayerProfile(hostProfile.id)}
+                      className="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-emerald-600 dark:hover:text-emerald-400 underline decoration-zinc-300 dark:decoration-zinc-700 underline-offset-2 transition-colors"
+                    >
+                      de {hostProfile.name}
+                    </button>
+                  </>
+                )}
               </div>
             </div>
 
@@ -735,11 +761,7 @@ export const MatchDetailsModal: React.FC = () => {
                           color={sender?.avatarColor || 'emerald'}
                           size="sm"
                           title={`Vezi profilul lui ${senderName}`}
-                          onClick={
-                            sender
-                              ? () => openPlayerProfile(sender.id)
-                              : undefined
-                          }
+                          onClick={() => openPlayerProfile(msg.senderId)}
                         />
                         <div
                           className={`max-w-[80%] rounded-2xl px-3.5 py-2 ${
@@ -755,15 +777,17 @@ export const MatchDetailsModal: React.FC = () => {
                                 : 'text-zinc-500 dark:text-zinc-400'
                             }`}
                           >
-                            <span
-                              className={`font-semibold ${
+                            <button
+                              type="button"
+                              onClick={() => openPlayerProfile(msg.senderId)}
+                              className={`font-semibold hover:underline ${
                                 isMine
                                   ? 'text-white'
                                   : 'text-zinc-800 dark:text-zinc-200'
                               }`}
                             >
                               {isMine ? 'Tu' : senderName}
-                            </span>
+                            </button>
                             {isSenderHost && (
                               <span
                                 className={`px-1.5 py-0.2 rounded text-[10px] font-bold ${
@@ -1077,13 +1101,30 @@ export const MatchDetailsModal: React.FC = () => {
                                   {eq.label}
                                 </p>
                                 <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
-                                  {isClaimed
-                                    ? `Aduce: ${
-                                        isClaimedByMe
-                                          ? 'Tu'
-                                          : eq.claimedByName || 'Jucător'
-                                      }`
-                                    : 'Neasigurat încă'}
+                                  {isClaimed ? (
+                                    eq.claimedByUserId ? (
+                                      <>
+                                        <span>Aduce: </span>
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            openPlayerProfile(
+                                              eq.claimedByUserId!
+                                            )
+                                          }
+                                          className="font-semibold text-zinc-700 dark:text-zinc-200 hover:text-emerald-600 dark:hover:text-emerald-400 underline decoration-zinc-300 dark:decoration-zinc-700 underline-offset-2"
+                                        >
+                                          {isClaimedByMe
+                                            ? 'Tu'
+                                            : eq.claimedByName || 'Jucător'}
+                                        </button>
+                                      </>
+                                    ) : (
+                                      `Aduce: ${eq.claimedByName || 'Jucător'}`
+                                    )
+                                  ) : (
+                                    'Neasigurat încă'
+                                  )}
                                 </p>
                               </div>
                             </div>
@@ -1224,8 +1265,8 @@ export const MatchDetailsModal: React.FC = () => {
                           </div>
                         </div>
 
-                        <span className="text-xs font-medium text-zinc-400 group-hover:text-zinc-700 dark:group-hover:text-zinc-200 shrink-0">
-                          →
+                        <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 group-hover:translate-x-0.5 transition-transform shrink-0">
+                          Profil →
                         </span>
                       </button>
                     );

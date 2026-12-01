@@ -95,6 +95,7 @@ export const MapView: React.FC = () => {
     setFocusedVenueId,
     startCreateMatchAtVenue,
     openMatchDetails,
+    openPlayerProfile,
   } = useSportly();
 
   const [viewMode, setViewMode] = useState<'map' | 'list'>('map');
@@ -836,8 +837,18 @@ export const MapView: React.FC = () => {
                       >
                         <p className="leading-snug">„{rep.note}”</p>
                         <p className="text-[10px] text-zinc-400 mt-1">
-                          {rep.authorName} ·{' '}
-                          {formatRelativeMessageTime(rep.createdAt)}
+                          {rep.userId && rep.userId !== '__guest__' ? (
+                            <button
+                              type="button"
+                              onClick={() => openPlayerProfile(rep.userId)}
+                              className="font-semibold text-zinc-600 dark:text-zinc-300 hover:text-emerald-600 dark:hover:text-emerald-400 hover:underline"
+                            >
+                              {rep.authorName}
+                            </button>
+                          ) : (
+                            rep.authorName
+                          )}{' '}
+                          · {formatRelativeMessageTime(rep.createdAt)}
                         </p>
                       </div>
                     ))}

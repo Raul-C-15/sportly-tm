@@ -18,6 +18,7 @@ import {
   UserPlus,
   LogIn,
   Smartphone,
+  Share2,
 } from 'lucide-react';
 import { useSportly } from '../context/SportlyContext';
 import {
@@ -60,6 +61,7 @@ export const ProfileView: React.FC = () => {
     setActiveTab,
     resetDemoData,
     addToast,
+    copyPlayerProfileLink,
   } = useSportly();
 
   const [isEditing, setIsEditing] = useState<boolean>(false);
@@ -267,6 +269,16 @@ export const ProfileView: React.FC = () => {
                   <span>Instalează</span>
                 </button>
               )}
+
+              <button
+                type="button"
+                onClick={() => void copyPlayerProfileLink(currentUserId)}
+                title="Copiază link-ul profilului tău"
+                className="min-h-[38px] px-3 py-1.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200/70 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-200 font-semibold text-xs inline-flex items-center gap-1.5 transition-colors"
+              >
+                <Share2 className="w-3.5 h-3.5" />
+                <span>Distribuie</span>
+              </button>
 
               <button
                 type="button"

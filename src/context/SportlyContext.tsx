@@ -236,13 +236,42 @@ function loadPersistedState(): SportlyPersistedState {
 function getInitialTabFromUrl(): ActiveTab {
   try {
     const t = new URLSearchParams(window.location.search).get('tab');
-    if (t === 'feed' || t === 'map' || t === 'create' || t === 'profile') {
+    if (
+      t === 'feed' ||
+      t === 'map' ||
+      t === 'players' ||
+      t === 'create' ||
+      t === 'profile'
+    ) {
       return t;
     }
   } catch {
     // ignore
   }
   return 'feed';
+}
+
+function getInitialPlayerIdFromUrl(): string | null {
+  try {
+    const id = new URLSearchParams(window.location.search).get('player');
+    return id && id.trim().length > 0 ? id.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+function syncPlayerUrlParam(playerId: string | null): void {
+  try {
+    const url = new URL(window.location.href);
+    if (playerId) {
+      url.searchParams.set('player', playerId);
+    } else {
+      url.searchParams.delete('player');
+    }
+    window.history.replaceState({}, '', url.toString());
+  } catch {
+    // Ignore
+  }
 }
 
 function getInitialMatchIdFromUrl(matches: Match[]): string | null {
@@ -330,6 +359,7 @@ interface SportlyContextValue {
   inspectedPlayerId: string | null;
   openPlayerProfile: (playerId: string) => void;
   closePlayerProfile: () => void;
+  copyPlayerProfileLink: (playerId: string) => Promise<void>;
   focusedVenueId: string | null;
   setFocusedVenueId: (venueId: string | null) => void;
   navigateToVenueOnMap: (venueId: string) => void;
@@ -391,7 +421,9 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
   const [initialModalSection, setInitialModalSection] = useState<
     'details' | 'chat'
   >('details');
-  const [inspectedPlayerId, setInspectedPlayerId] = useState<string | null>(null);
+  const [inspectedPlayerId, setInspectedPlayerId] = useState<string | null>(
+    getInitialPlayerIdFromUrl
+  );
   const [focusedVenueId, setFocusedVenueId] = useState<string | null>(null);
   const [prefilledVenueId, setPrefilledVenueId] = useState<string | null>(null);
   const [feedResetSignal, setFeedResetSignal] = useState<number>(0);
@@ -614,7 +646,11 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
         { data: equipRows },
         { data: msgRows },
       ] = await Promise.all([
-        supabase.from('profiles').select('*'),
+        supabase
+          .from('profiles')
+          .select(
+            'id, revolut_tag, name, age, neighborhood, avatar_color, bio, preferred_sports, availability, vibe_tag, matches_played_base, favorite_sport'
+          ),
         supabase.from('custom_venues').select('*'),
         supabase
           .from('venue_reports')
@@ -647,9 +683,10 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
         const mergedUsers: Record<string, PlayerProfile> = { ...prev.users };
         if (Array.isArray(profRows)) {
           for (const r of profRows) {
-            mergedUsers[String(r.id)] = {
-              id: String(r.id),
-              email: r.email || undefined,
+            const pid = String(r.id);
+            mergedUsers[pid] = {
+              id: pid,
+              email: prev.users[pid]?.email,
               revolutTag: r.revolut_tag || undefined,
               name: r.name || 'Jucător Timișoara',
               age: Number(r.age) || 25,
@@ -805,11 +842,14 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
         }
 
         try {
-          const urlMatchId = new URLSearchParams(window.location.search).get(
-            'match'
-          );
+          const params = new URLSearchParams(window.location.search);
+          const urlMatchId = params.get('match');
           if (urlMatchId && nextMatches.some((m) => m.id === urlMatchId)) {
             setSelectedMatchId((curr) => curr || urlMatchId);
+          }
+          const urlPlayerId = params.get('player');
+          if (urlPlayerId && mergedUsers[urlPlayerId]) {
+            setInspectedPlayerId((curr) => curr || urlPlayerId);
           }
         } catch {
           // ignore
@@ -849,7 +889,9 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
         let alreadyDismissedWelcome = false;
         try {
           const params = new URLSearchParams(window.location.search);
-          hasMatchInviteParam = Boolean(params.get('match'));
+          hasMatchInviteParam = Boolean(
+            params.get('match') || params.get('player')
+          );
           alreadyDismissedWelcome =
             window.sessionStorage.getItem(WELCOME_DISMISSED_SESSION_KEY) === '1';
         } catch {
@@ -920,6 +962,11 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
 
     const realtimeChannel = supabase
       .channel('sportlytm-live-db')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'profiles' },
+        scheduleRealtimePull
+      )
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'matches' },
@@ -1702,13 +1749,45 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
     syncMatchUrlParam(null);
   }, []);
 
-  const openPlayerProfile = useCallback((playerId: string) => {
-    setInspectedPlayerId(playerId);
-  }, []);
+  const openPlayerProfile = useCallback(
+    (playerId: string) => {
+      if (!playerId || playerId === '__guest__') return;
+      setInspectedPlayerId(playerId);
+      syncPlayerUrlParam(playerId);
+      if (supabase && !stateRef.current.users[playerId]) {
+        void pullSupabaseSnapshot();
+      }
+    },
+    [supabase, pullSupabaseSnapshot]
+  );
 
   const closePlayerProfile = useCallback(() => {
     setInspectedPlayerId(null);
+    syncPlayerUrlParam(null);
   }, []);
+
+  const copyPlayerProfileLink = useCallback(
+    async (playerId: string) => {
+      const player = stateRef.current.users[playerId];
+      const urlObj = new URL(window.location.origin + window.location.pathname);
+      urlObj.searchParams.set('player', playerId);
+      const profileUrl = urlObj.toString();
+
+      try {
+        await navigator.clipboard.writeText(profileUrl);
+        addToast(
+          'Link profil copiat! ✓',
+          player
+            ? `Poți trimite profilul lui ${player.name} direct prietenilor.`
+            : 'Link-ul profilului a fost copiat în clipboard.',
+          'success'
+        );
+      } catch {
+        addToast('Link profil pregătit', profileUrl, 'info');
+      }
+    },
+    [addToast]
+  );
 
   const navigateToVenueOnMap = useCallback((venueId: string) => {
     setSelectedMatchId(null);
@@ -2837,6 +2916,7 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
       inspectedPlayerId,
       openPlayerProfile,
       closePlayerProfile,
+      copyPlayerProfileLink,
       focusedVenueId,
       setFocusedVenueId,
       navigateToVenueOnMap,
@@ -2907,6 +2987,7 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
       inspectedPlayerId,
       openPlayerProfile,
       closePlayerProfile,
+      copyPlayerProfileLink,
       focusedVenueId,
       navigateToVenueOnMap,
       prefilledVenueId,

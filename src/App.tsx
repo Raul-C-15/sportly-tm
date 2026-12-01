@@ -4,6 +4,7 @@ import { Navbar } from './components/Navbar';
 import { ToastContainer } from './components/ToastContainer';
 import { FeedView } from './components/FeedView';
 import { MapView } from './components/MapView';
+import { PlayersView } from './components/PlayersView';
 import { CreateMatchView } from './components/CreateMatchView';
 import { ProfileView } from './components/ProfileView';
 import { MatchDetailsModal } from './components/MatchDetailsModal';
@@ -23,6 +24,7 @@ const SportlyAppShell: React.FC = () => {
       <main className="flex-1">
         {activeTab === 'feed' && <FeedView />}
         {activeTab === 'map' && <MapView />}
+        {activeTab === 'players' && <PlayersView />}
         {activeTab === 'create' && <CreateMatchView />}
         {activeTab === 'profile' && <ProfileView />}
       </main>
@@ -52,6 +54,13 @@ const SportlyAppShell: React.FC = () => {
               className="hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors"
             >
               Hartă
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('players')}
+              className="hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors"
+            >
+              Jucători
             </button>
             <button
               type="button"

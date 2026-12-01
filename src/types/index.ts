@@ -29,7 +29,7 @@ export type AvatarColor =
   | 'rose'
   | 'violet';
 
-export type ActiveTab = 'feed' | 'map' | 'create' | 'profile';
+export type ActiveTab = 'feed' | 'map' | 'players' | 'create' | 'profile';
 
 export interface PlayerSportSkill {
   sport: SportCategory;

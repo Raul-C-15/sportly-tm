@@ -69,6 +69,7 @@ export const Navbar: React.FC = () => {
   const desktopLinks: { id: ActiveTab; label: string }[] = [
     { id: 'feed', label: 'Meciuri' },
     { id: 'map', label: 'Hartă terenuri' },
+    { id: 'players', label: 'Jucători' },
     { id: 'profile', label: 'Profil' },
   ];
 
@@ -317,11 +318,12 @@ export const Navbar: React.FC = () => {
         aria-label="Navigare mobil"
         className="md:hidden fixed bottom-0 inset-x-0 z-50 bg-white/90 dark:bg-zinc-950/90 backdrop-blur-xl border-t border-zinc-200/80 dark:border-zinc-800/80 px-2 pt-1 pb-[max(0.375rem,env(safe-area-inset-bottom))]"
       >
-        <div className="grid grid-cols-4 gap-1 max-w-md mx-auto">
+        <div className="grid grid-cols-5 gap-1 max-w-md mx-auto">
           {[
             { id: 'feed' as ActiveTab, label: 'Meciuri', Icon: CalendarCheck2 },
             { id: 'map' as ActiveTab, label: 'Hartă', Icon: Compass },
             { id: 'create' as ActiveTab, label: 'Creează', Icon: Plus },
+            { id: 'players' as ActiveTab, label: 'Jucători', Icon: Users },
             { id: 'profile' as ActiveTab, label: 'Profil', Icon: User },
           ].map(({ id, label, Icon }) => {
             const active = activeTab === id;

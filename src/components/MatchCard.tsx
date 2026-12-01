@@ -53,10 +53,15 @@ export const MatchCard: React.FC<MatchCardProps> = ({
     Math.max(1, joinedCount)
   );
 
-  const visiblePlayers = match.playerIds
-    .map((id) => users[id])
-    .filter(Boolean)
-    .slice(0, 4);
+  const hostProfile = users[match.hostId];
+  const visiblePlayers = match.playerIds.slice(0, 4).map(
+    (id) =>
+      users[id] ?? {
+        id,
+        name: 'Jucător',
+        avatarColor: 'emerald' as const,
+      }
+  );
   const extraPlayersCount = Math.max(0, joinedCount - visiblePlayers.length);
 
   const handleCardKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -146,6 +151,24 @@ export const MatchCard: React.FC<MatchCardProps> = ({
               </span>
             )}
           </div>
+
+          {hostProfile && (
+            <div className="pt-0.5">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  openPlayerProfile(hostProfile.id);
+                }}
+                className="inline-flex items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors"
+              >
+                <span>Organizat de</span>
+                <span className="font-semibold text-zinc-700 dark:text-zinc-300 underline decoration-zinc-300 dark:decoration-zinc-700 underline-offset-2">
+                  {hostProfile.name}
+                </span>
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
