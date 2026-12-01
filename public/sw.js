@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sportlytm-shell-v1';
+const CACHE_NAME = 'sportlytm-shell-v2';
 const PRECACHE_URLS = [
   '/',
   '/index.html',
@@ -39,7 +39,7 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(req.url);
 
-  // Never intercept cross-origin APIs (Supabase Auth/REST/Realtime, Overpass, Map tiles, Google Fonts)
+  // Never intercept cross-origin APIs (Supabase Auth/REST/Realtime/Functions, Overpass, Map tiles)
   if (url.origin !== self.location.origin) return;
 
   // Never intercept Vite dev/HMR endpoints on localhost
@@ -51,8 +51,6 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-first for HTML navigations and app assets so new deploys appear immediately,
-  // falling back to Cache Storage if the phone temporarily loses signal.
   event.respondWith(
     fetch(req)
       .then((networkRes) => {
@@ -73,6 +71,68 @@ self.addEventListener('fetch', (event) => {
           if (fallbackDoc) return fallbackDoc;
         }
         throw new Error('Offline');
+      })
+  );
+});
+
+// Native Web Push Notifications (iOS 16.4+ PWA, Android Chrome, Desktop)
+self.addEventListener('push', (event) => {
+  let payload = {
+    title: 'SportlyTM',
+    body: 'Activitate nouă la meciul tău din Timișoara.',
+    url: '/',
+    tag: 'sportlytm-live',
+  };
+
+  if (event.data) {
+    try {
+      const parsed = event.data.json();
+      payload = {
+        title: parsed.title || payload.title,
+        body: parsed.body || payload.body,
+        url: parsed.url || '/',
+        tag: parsed.tag || 'sportlytm-live',
+      };
+    } catch {
+      const text = event.data.text();
+      if (text) payload.body = text;
+    }
+  }
+
+  event.waitUntil(
+    self.registration.showNotification(payload.title, {
+      body: payload.body,
+      icon: '/icons/icon-192.png',
+      badge: '/icons/icon-192.png',
+      tag: payload.tag,
+      renotify: true,
+      data: { url: payload.url },
+    })
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetUrl = (event.notification.data && event.notification.data.url) || '/';
+  const fullTargetUrl = new URL(targetUrl, self.location.origin).href;
+
+  event.waitUntil(
+    self.clients
+      .matchAll({ type: 'window', includeUncontrolled: true })
+      .then((windowClients) => {
+        for (const client of windowClients) {
+          if (client.url.startsWith(self.location.origin) && 'focus' in client) {
+            client.postMessage({
+              type: 'SPORTLYTM_PUSH_CLICK',
+              url: targetUrl,
+            });
+            return client.focus();
+          }
+        }
+        if (self.clients.openWindow) {
+          return self.clients.openWindow(fullTargetUrl);
+        }
+        return undefined;
       })
   );
 });

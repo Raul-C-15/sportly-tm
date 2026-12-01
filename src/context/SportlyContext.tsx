@@ -57,6 +57,13 @@ import {
   purgeLegacyStorageKeys,
   saveAllVenuesToStorage,
 } from '../utils/overpassService';
+import {
+  getActivePushSubscription,
+  getPushCapabilityState,
+  subscribeBrowserToWebPush,
+  unsubscribeBrowserFromWebPush,
+  type PushCapabilityState,
+} from '../utils/pushNotifications';
 
 export interface AddVenueOnMapInput {
   name: string;
@@ -333,7 +340,7 @@ interface SportlyContextValue {
   connectRuntimeSupabase: (url: string, anonKey: string) => Promise<boolean>;
   disconnectRuntimeSupabase: () => void;
   seedSupabaseDemoMatches: () => Promise<void>;
-  // Notifications
+  // Notifications & Web Push
   notifications: AppNotification[];
   unreadNotificationsCount: number;
   markAllNotificationsRead: () => void;
@@ -341,6 +348,12 @@ interface SportlyContextValue {
   pushNotification: (
     item: Omit<AppNotification, 'id' | 'createdAt' | 'read'>
   ) => void;
+  pushCapability: PushCapabilityState;
+  isPushEnabled: boolean;
+  isPushBusy: boolean;
+  enablePushNotifications: () => Promise<void>;
+  disablePushNotifications: () => Promise<void>;
+  sendTestPushNotification: () => Promise<void>;
   // Venues & Geolocation
   isFetchingVenues: boolean;
   refreshVenuesFromMap: () => Promise<void>;
@@ -420,7 +433,20 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
   );
   const [initialModalSection, setInitialModalSection] = useState<
     'details' | 'chat'
-  >('details');
+  >(() => {
+    try {
+      return new URLSearchParams(window.location.search).get('chat') === '1'
+        ? 'chat'
+        : 'details';
+    } catch {
+      return 'details';
+    }
+  });
+  const [pushCapability, setPushCapability] = useState<PushCapabilityState>(
+    getPushCapabilityState
+  );
+  const [isPushEnabled, setIsPushEnabled] = useState<boolean>(false);
+  const [isPushBusy, setIsPushBusy] = useState<boolean>(false);
   const [inspectedPlayerId, setInspectedPlayerId] = useState<string | null>(
     getInitialPlayerIdFromUrl
   );
@@ -529,17 +555,274 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
       saveNotificationsForUser(notifUid, next);
       return next;
     });
-  }, []);
+    const cloudUid = cloudAuthUserIdRef.current;
+    if (supabase && cloudUid) {
+      void supabase
+        .from('notifications')
+        .update({ is_read: true })
+        .eq('user_id', cloudUid)
+        .eq('is_read', false);
+    }
+  }, [supabase]);
 
-  const markNotificationRead = useCallback((id: string) => {
-    setNotifications((prev) => {
-      const next = prev.map((n) => (n.id === id ? { ...n, read: true } : n));
-      const notifUid =
-        cloudAuthUserIdRef.current ?? stateRef.current.currentUserId;
-      saveNotificationsForUser(notifUid, next);
-      return next;
+  const markNotificationRead = useCallback(
+    (id: string) => {
+      setNotifications((prev) => {
+        const next = prev.map((n) => (n.id === id ? { ...n, read: true } : n));
+        const notifUid =
+          cloudAuthUserIdRef.current ?? stateRef.current.currentUserId;
+        saveNotificationsForUser(notifUid, next);
+        return next;
+      });
+      const cloudUid = cloudAuthUserIdRef.current;
+      if (supabase && cloudUid && !id.startsWith('welcome-') && !id.startsWith('notif-')) {
+        void supabase
+          .from('notifications')
+          .update({ is_read: true })
+          .eq('id', id)
+          .eq('user_id', cloudUid);
+      }
+    },
+    [supabase]
+  );
+
+  const pullCloudNotifications = useCallback(
+    async (uid: string) => {
+      if (!supabase || !uid || uid === '__guest__') return;
+      const { data, error } = await supabase
+        .from('notifications')
+        .select('*')
+        .eq('user_id', uid)
+        .order('created_at', { ascending: false })
+        .limit(35);
+      if (error || !Array.isArray(data)) return;
+      if (data.length === 0) {
+        setNotifications(loadNotificationsForUser(uid));
+        return;
+      }
+      const mapped: AppNotification[] = data.map((r) => ({
+        id: String(r.id),
+        title: String(r.title),
+        body: String(r.body),
+        matchId: r.match_id ? String(r.match_id) : undefined,
+        openChat: Boolean(r.open_chat),
+        read: Boolean(r.is_read),
+        createdAt: Number(r.created_at) || Date.now(),
+        kind: (r.kind as AppNotification['kind']) || 'system',
+      }));
+      setNotifications(mapped);
+      saveNotificationsForUser(uid, mapped);
+    },
+    [supabase]
+  );
+
+  // Sync Cloud Notifications + Realtime listener + Active Push Subscription state
+  useEffect(() => {
+    setPushCapability(getPushCapabilityState());
+    if (!supabase || !cloudAuthUserId) {
+      setIsPushEnabled(false);
+      return;
+    }
+
+    void pullCloudNotifications(cloudAuthUserId);
+
+    void getActivePushSubscription().then(async (existingSub) => {
+      if (!existingSub) {
+        setIsPushEnabled(false);
+        return;
+      }
+      setIsPushEnabled(true);
+      const json = existingSub.toJSON();
+      const endpoint = json.endpoint || existingSub.endpoint;
+      const p256dh = json.keys?.p256dh || '';
+      const auth = json.keys?.auth || '';
+      if (endpoint && p256dh && auth) {
+        await supabase.from('push_subscriptions').upsert(
+          {
+            user_id: cloudAuthUserId,
+            endpoint,
+            p256dh,
+            auth,
+            user_agent: navigator.userAgent.slice(0, 200),
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: 'user_id,endpoint' }
+        );
+      }
     });
-  }, []);
+
+    const notifChannel = supabase
+      .channel(`sportlytm-notifs-${cloudAuthUserId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'notifications',
+          filter: `user_id=eq.${cloudAuthUserId}`,
+        },
+        (payload) => {
+          const r = payload.new as Record<string, unknown>;
+          if (!r?.id) return;
+          const incoming: AppNotification = {
+            id: String(r.id),
+            title: String(r.title || 'SportlyTM'),
+            body: String(r.body || ''),
+            matchId: r.match_id ? String(r.match_id) : undefined,
+            openChat: Boolean(r.open_chat),
+            read: Boolean(r.is_read),
+            createdAt: Number(r.created_at) || Date.now(),
+            kind: (r.kind as AppNotification['kind']) || 'system',
+          };
+          setNotifications((prev) => {
+            if (prev.some((item) => item.id === incoming.id)) return prev;
+            const next = [incoming, ...prev].slice(0, 35);
+            saveNotificationsForUser(cloudAuthUserId, next);
+            return next;
+          });
+          addToast(incoming.title, incoming.body, 'info');
+        }
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'notifications',
+          filter: `user_id=eq.${cloudAuthUserId}`,
+        },
+        (payload) => {
+          const r = payload.new as Record<string, unknown>;
+          if (!r?.id) return;
+          const updatedId = String(r.id);
+          const isRead = Boolean(r.is_read);
+          setNotifications((prev) =>
+            prev.map((n) => (n.id === updatedId ? { ...n, read: isRead } : n))
+          );
+        }
+      )
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(notifChannel);
+    };
+  }, [supabase, cloudAuthUserId, pullCloudNotifications, addToast]);
+
+  const enablePushNotifications = useCallback(async () => {
+    if (!supabase || !cloudAuthUserId) {
+      setAuthModalInitialTab('register');
+      setAuthModalOpen(true);
+      return;
+    }
+
+    setIsPushBusy(true);
+    try {
+      const subData = await subscribeBrowserToWebPush();
+      setPushCapability(getPushCapabilityState());
+
+      const { error } = await supabase.from('push_subscriptions').upsert(
+        {
+          user_id: cloudAuthUserId,
+          endpoint: subData.endpoint,
+          p256dh: subData.p256dh,
+          auth: subData.auth,
+          user_agent: navigator.userAgent.slice(0, 200),
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: 'user_id,endpoint' }
+      );
+
+      if (error) {
+        addToast(
+          'Nu s-a putut salva abonamentul Push',
+          error.message,
+          'warning'
+        );
+        return;
+      }
+
+      setIsPushEnabled(true);
+      addToast(
+        'Notificări Push activate! ✓',
+        'Primești alerte pe ecran când cineva intră la meci sau scrie în chat.',
+        'success'
+      );
+    } catch (err) {
+      setPushCapability(getPushCapabilityState());
+      addToast(
+        'Permisiune notificări necesară',
+        err instanceof Error
+          ? err.message
+          : 'Permite notificările din setările browserului.',
+        'warning'
+      );
+    } finally {
+      setIsPushBusy(false);
+    }
+  }, [supabase, cloudAuthUserId, addToast]);
+
+  const disablePushNotifications = useCallback(async () => {
+    setIsPushBusy(true);
+    try {
+      const endpoint = await unsubscribeBrowserFromWebPush();
+      if (supabase && cloudAuthUserId && endpoint) {
+        await supabase
+          .from('push_subscriptions')
+          .delete()
+          .match({ user_id: cloudAuthUserId, endpoint });
+      }
+      setIsPushEnabled(false);
+      addToast(
+        'Notificările Push au fost oprite pe acest dispozitiv',
+        undefined,
+        'info'
+      );
+    } finally {
+      setIsPushBusy(false);
+    }
+  }, [supabase, cloudAuthUserId, addToast]);
+
+  const sendTestPushNotification = useCallback(async () => {
+    if (!supabase || !cloudAuthUserId) return;
+    setIsPushBusy(true);
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const accessToken = sessionData.session?.access_token;
+      if (!accessToken) {
+        addToast('Sesiune expirată', 'Reconectează-te în cont.', 'warning');
+        return;
+      }
+
+      const { data, error } = await supabase.functions.invoke('push-notify', {
+        body: { action: 'test' },
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+        },
+      });
+
+      if (error) {
+        addToast('Eroare la trimiterea testului Push', error.message, 'warning');
+        return;
+      }
+
+      const delivered = Number((data as { delivered?: number })?.delivered || 0);
+      if (delivered > 0) {
+        addToast(
+          'Notificare de test trimisă! 🔔',
+          'Verifică bara de notificări a telefonului sau a sistemului.',
+          'success'
+        );
+      } else {
+        addToast(
+          'Activează mai întâi Push pe acest dispozitiv',
+          'Apasă pe „Activează” în meniul de notificări.',
+          'info'
+        );
+      }
+    } finally {
+      setIsPushBusy(false);
+    }
+  }, [supabase, cloudAuthUserId, addToast]);
 
   const emitBroadcastEvent = useCallback((payload: RealtimeBroadcastPayload) => {
     try {
@@ -1740,6 +2023,31 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
     []
   );
 
+  // Navigate directly to match / chat when user taps an OS Web Push notification
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
+      return;
+    }
+    const handleSwMessage = (event: MessageEvent) => {
+      const data = event.data as { type?: string; url?: string } | undefined;
+      if (data?.type !== 'SPORTLYTM_PUSH_CLICK' || !data.url) return;
+      try {
+        const parsed = new URL(data.url, window.location.origin);
+        const matchId = parsed.searchParams.get('match');
+        const isChat = parsed.searchParams.get('chat') === '1';
+        if (matchId) {
+          openMatchDetails(matchId, isChat ? 'chat' : 'details');
+        }
+      } catch {
+        // ignore
+      }
+    };
+    navigator.serviceWorker.addEventListener('message', handleSwMessage);
+    return () => {
+      navigator.serviceWorker.removeEventListener('message', handleSwMessage);
+    };
+  }, [openMatchDetails]);
+
   const closeMatchDetails = useCallback(() => {
     setSelectedMatchId(null);
     syncMatchUrlParam(null);
@@ -2896,6 +3204,12 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
       markAllNotificationsRead,
       markNotificationRead,
       pushNotification,
+      pushCapability,
+      isPushEnabled,
+      isPushBusy,
+      enablePushNotifications,
+      disablePushNotifications,
+      sendTestPushNotification,
       isFetchingVenues,
       refreshVenuesFromMap,
       addVenueOnMap,
@@ -2967,6 +3281,12 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
       markAllNotificationsRead,
       markNotificationRead,
       pushNotification,
+      pushCapability,
+      isPushEnabled,
+      isPushBusy,
+      enablePushNotifications,
+      disablePushNotifications,
+      sendTestPushNotification,
       isFetchingVenues,
       refreshVenuesFromMap,
       addVenueOnMap,

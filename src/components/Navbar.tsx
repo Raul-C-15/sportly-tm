@@ -12,6 +12,8 @@ import {
   Download,
   Sun,
   Moon,
+  BellRing,
+  Send,
 } from 'lucide-react';
 import { useSportly } from '../context/SportlyContext';
 import { Avatar } from './Avatar';
@@ -35,6 +37,12 @@ export const Navbar: React.FC = () => {
     unreadNotificationsCount,
     markAllNotificationsRead,
     markNotificationRead,
+    pushCapability,
+    isPushEnabled,
+    isPushBusy,
+    enablePushNotifications,
+    disablePushNotifications,
+    sendTestPushNotification,
     openMatchDetails,
   } = useSportly();
 
@@ -217,6 +225,75 @@ export const Navbar: React.FC = () => {
                       </button>
                     )}
                   </div>
+
+                  {(!isSupabaseCloudActive || isCloudAuthenticated) && (
+                    <div className="px-4 py-2.5 border-b border-zinc-100 dark:border-zinc-800 bg-zinc-50/80 dark:bg-zinc-800/40">
+                      {isPushEnabled ? (
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                            <span>Alerte Push active</span>
+                          </span>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              disabled={isPushBusy}
+                              onClick={() => void sendTestPushNotification()}
+                              className="min-h-[26px] px-2 py-0.5 rounded-md bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-[11px] font-semibold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 inline-flex items-center gap-1 disabled:opacity-50"
+                            >
+                              <Send className="w-2.5 h-2.5" />
+                              <span>Test</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isPushBusy}
+                              onClick={() => void disablePushNotifications()}
+                              className="min-h-[26px] px-2 py-0.5 rounded-md text-[11px] font-medium text-zinc-400 hover:text-rose-600 dark:hover:text-rose-400 disabled:opacity-50"
+                            >
+                              Oprește
+                            </button>
+                          </div>
+                        </div>
+                      ) : pushCapability === 'ready' && isSupabaseCloudActive ? (
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-zinc-600 dark:text-zinc-300">
+                            <BellRing className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                            <span>Alerte pe telefon / ecran</span>
+                          </span>
+                          <button
+                            type="button"
+                            disabled={isPushBusy}
+                            onClick={() => void enablePushNotifications()}
+                            className="min-h-[28px] px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-[11px] font-semibold transition-colors shrink-0"
+                          >
+                            {isPushBusy ? 'Se activează...' : 'Activează'}
+                          </button>
+                        </div>
+                      ) : pushCapability === 'ios-needs-install' ? (
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] text-zinc-500 dark:text-zinc-400 leading-tight">
+                            Pe iPhone, instalează aplicația pt. alerte Push
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setNotifOpen(false);
+                              window.dispatchEvent(
+                                new CustomEvent('sportlytm:open-install')
+                              );
+                            }}
+                            className="min-h-[28px] px-2.5 py-1 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-[11px] font-semibold shrink-0"
+                          >
+                            Instalează
+                          </button>
+                        </div>
+                      ) : pushCapability === 'denied' ? (
+                        <p className="text-[11px] text-zinc-400">
+                          Notificările sunt oprite din setările browserului.
+                        </p>
+                      ) : null}
+                    </div>
+                  )}
 
                   <div className="overflow-y-auto divide-y divide-zinc-100 dark:divide-zinc-800/80 max-h-[340px]">
                     {isSupabaseCloudActive && !isCloudAuthenticated ? (
