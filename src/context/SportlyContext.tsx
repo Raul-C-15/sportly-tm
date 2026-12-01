@@ -433,6 +433,9 @@ interface SportlyContextValue {
   prefilledVenueId: string | null;
   clearPrefilledVenue: () => void;
   startCreateMatchAtVenue: (venueId: string) => void;
+  prefilledMatchTemplate: Match | null;
+  clearPrefilledMatchTemplate: () => void;
+  startReorganizeMatch: (matchId: string) => void;
   feedResetSignal: number;
   // Match Actions
   toggleJoinMatch: (matchId: string) => void;
@@ -516,6 +519,8 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
   );
   const [focusedVenueId, setFocusedVenueId] = useState<string | null>(null);
   const [prefilledVenueId, setPrefilledVenueId] = useState<string | null>(null);
+  const [prefilledMatchTemplate, setPrefilledMatchTemplate] =
+    useState<Match | null>(null);
   const [feedResetSignal, setFeedResetSignal] = useState<number>(0);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
@@ -2370,6 +2375,30 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
     setPrefilledVenueId(null);
   }, []);
 
+  const clearPrefilledMatchTemplate = useCallback(() => {
+    setPrefilledMatchTemplate(null);
+  }, []);
+
+  const startReorganizeMatch = useCallback(
+    (matchId: string) => {
+      const target = stateRef.current.matches.find((m) => m.id === matchId);
+      if (!target) return;
+      setSelectedMatchId(null);
+      syncMatchUrlParam(null);
+      setInspectedPlayerId(null);
+      syncPlayerUrlParam(null);
+      setPrefilledMatchTemplate(target);
+      setActiveTabState('create');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      addToast(
+        'Meci pregătit pentru reorganizare! ⚽',
+        'Am păstrat terenul, ora și setările pentru săptămâna următoare.',
+        'info'
+      );
+    },
+    [addToast]
+  );
+
   const toggleJoinMatch = useCallback(
     (matchId: string) => {
       void (async () => {
@@ -3758,6 +3787,9 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
       prefilledVenueId,
       clearPrefilledVenue,
       startCreateMatchAtVenue,
+      prefilledMatchTemplate,
+      clearPrefilledMatchTemplate,
+      startReorganizeMatch,
       feedResetSignal,
       toggleJoinMatch,
       toggleMatchPaymentStatus,
@@ -3844,6 +3876,9 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
       prefilledVenueId,
       clearPrefilledVenue,
       startCreateMatchAtVenue,
+      prefilledMatchTemplate,
+      clearPrefilledMatchTemplate,
+      startReorganizeMatch,
       feedResetSignal,
       toggleJoinMatch,
       toggleMatchPaymentStatus,

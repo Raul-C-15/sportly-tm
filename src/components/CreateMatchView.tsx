@@ -18,6 +18,7 @@ import {
   Search,
   Map as MapIcon,
   ExternalLink,
+  RotateCcw,
 } from 'lucide-react';
 import { useSportly } from '../context/SportlyContext';
 import type {
@@ -37,6 +38,7 @@ import {
   detectNearestNeighborhood,
   formatDistanceMeters,
   formatRON,
+  getNextRecurringDateISO,
   getRelativeOffsetISO,
   haversineMeters,
   isMatchPast,
@@ -96,6 +98,8 @@ export const CreateMatchView: React.FC = () => {
     userLocation,
     prefilledVenueId,
     clearPrefilledVenue,
+    prefilledMatchTemplate,
+    clearPrefilledMatchTemplate,
     createMatch,
     setActiveTab,
     isSupabaseCloudActive,
@@ -150,6 +154,8 @@ export const CreateMatchView: React.FC = () => {
     SPORT_EQUIPMENT_PRESETS['Fotbal Sintetic'].slice(0, 2)
   );
   const [customEqInput, setCustomEqInput] = useState<string>('');
+  const [reorganizedFromTitle, setReorganizedFromTitle] =
+    useState<string>('');
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
@@ -157,6 +163,59 @@ export const CreateMatchView: React.FC = () => {
       setRevolutTag(currentUser.revolutTag);
     }
   }, [currentUser.revolutTag, revolutTag]);
+
+  useEffect(() => {
+    if (!prefilledMatchTemplate) return;
+    const tpl = prefilledMatchTemplate;
+    setSport(tpl.sport);
+    setTitle(tpl.title);
+    setSkillLevel(tpl.skillLevel);
+    setDateISO(getNextRecurringDateISO(tpl.dateISO));
+    setTime(tpl.time);
+    setTotalSpots(tpl.totalSpots);
+    setAlreadyIn(
+      Math.min(
+        Math.max(1, tpl.totalSpots - 1),
+        Math.max(1, 1 + tpl.guestFriendsCount)
+      )
+    );
+    setHostNote(tpl.hostNote || '');
+    if (tpl.revolutTag) {
+      setRevolutTag(tpl.revolutTag);
+    }
+    const eqLabels = (tpl.equipment ?? []).map((eq) => eq.label).filter(Boolean);
+    setEquipmentLabels(
+      eqLabels.length > 0
+        ? eqLabels
+        : SPORT_EQUIPMENT_PRESETS[tpl.sport].slice(0, 2)
+    );
+
+    const matchedVenue = venues.find((v) => v.id === tpl.venueId);
+    if (matchedVenue) {
+      setVenueId(matchedVenue.id);
+      if (!tpl.isFree && tpl.totalCost > 0) {
+        setTotalCostInput(String(tpl.totalCost));
+      } else if (!matchedVenue.isFree) {
+        setTotalCostInput(String(matchedVenue.hourlyRate));
+      }
+      setMapFlySignal((n) => n + 1);
+    } else {
+      setVenueId(CUSTOM_VENUE_VALUE);
+      setCustomVenueName(tpl.venueName);
+      setCustomNeighborhood(tpl.neighborhood);
+      setCustomAddress(tpl.address);
+      setCustomIsFree(tpl.isFree);
+      if (!tpl.isFree && tpl.totalCost > 0) {
+        setTotalCostInput(String(tpl.totalCost));
+      }
+    }
+
+    setVenueSearchQuery('');
+    setVenueCostFilter('all');
+    setReorganizedFromTitle(tpl.title);
+    setErrors({});
+    clearPrefilledMatchTemplate();
+  }, [prefilledMatchTemplate, venues, clearPrefilledMatchTemplate]);
 
   useEffect(() => {
     if (!prefilledVenueId) return;
@@ -463,6 +522,27 @@ export const CreateMatchView: React.FC = () => {
           Publică anunțul și strânge rapid jucători în Timișoara.
         </p>
       </div>
+
+      {reorganizedFromTitle && (
+        <div className="mb-5 p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <RotateCcw className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            <p className="text-xs sm:text-sm text-zinc-800 dark:text-zinc-200 truncate">
+              Reorganizezi{' '}
+              <strong className="font-bold">„{reorganizedFromTitle}”</strong> —
+              verifică data aleasă și publică!
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setReorganizedFromTitle('')}
+            aria-label="Închide notificarea de reorganizare"
+            className="p-1 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 shrink-0"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
 
       {isSupabaseCloudActive && !isCloudAuthenticated && (
         <div className="mb-5 p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sport">

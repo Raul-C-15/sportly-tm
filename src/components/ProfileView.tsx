@@ -61,6 +61,7 @@ export const ProfileView: React.FC = () => {
     uploadCurrentUserAvatar,
     removeCurrentUserAvatar,
     openMatchDetails,
+    startReorganizeMatch,
     openAuthModal,
     isSupabaseCloudActive,
     isCloudAuthenticated,
@@ -884,9 +885,23 @@ export const ProfileView: React.FC = () => {
                   </div>
 
                   {expired ? (
-                    <span className="text-xs font-semibold text-zinc-500 dark:text-zinc-400 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 shrink-0 self-end sm:self-center">
-                      Detalii &amp; Split →
-                    </span>
+                    <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          startReorganizeMatch(match.id);
+                        }}
+                        title="Reorganizează acest meci săptămâna viitoare"
+                        className="min-h-[32px] px-2.5 py-1 rounded-lg bg-white dark:bg-zinc-900 hover:bg-emerald-500/10 border border-zinc-200 dark:border-zinc-700 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1 transition-colors"
+                      >
+                        <RotateCcw className="w-3 h-3" />
+                        <span>Reorganizează</span>
+                      </button>
+                      <span className="text-xs font-semibold text-zinc-500 dark:text-zinc-400 group-hover:text-emerald-600 dark:group-hover:text-emerald-400">
+                        Detalii →
+                      </span>
+                    </div>
                   ) : (
                     <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
                       <a

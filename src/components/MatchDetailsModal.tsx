@@ -24,6 +24,7 @@ import {
   Download,
   Backpack,
   CheckCircle2,
+  RotateCcw,
 } from 'lucide-react';
 import type { SkillLevel } from '../types';
 import { useSportly } from '../context/SportlyContext';
@@ -75,6 +76,7 @@ export const MatchDetailsModal: React.FC = () => {
     openPlayerProfile,
     inspectedPlayerId,
     navigateToVenueOnMap,
+    startReorganizeMatch,
     addToast,
   } = useSportly();
 
@@ -883,7 +885,16 @@ export const MatchDetailsModal: React.FC = () => {
                   </div>
 
                   {!confirmCancelMatch ? (
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => startReorganizeMatch(match.id)}
+                        title="Precompletează un meci nou pentru săptămâna următoare"
+                        className="min-h-[34px] px-2.5 py-1 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-emerald-700 dark:text-emerald-400 text-xs font-semibold inline-flex items-center gap-1.5"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>Reorganizează</span>
+                      </button>
                       <button
                         type="button"
                         onClick={handleOpenEditMode}
@@ -1322,13 +1333,23 @@ export const MatchDetailsModal: React.FC = () => {
                   </span>
                   {isJoined && <span> · Ai participat</span>}
                 </div>
-                <button
-                  type="button"
-                  onClick={closeMatchDetails}
-                  className="min-h-[40px] px-4 py-2 rounded-xl bg-zinc-900 dark:bg-zinc-100 hover:bg-zinc-800 dark:hover:bg-white text-white dark:text-zinc-900 text-xs sm:text-sm font-semibold transition-colors shrink-0"
-                >
-                  Închide
-                </button>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => startReorganizeMatch(match.id)}
+                    className="min-h-[40px] px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-colors"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>Reorganizează</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={closeMatchDetails}
+                    className="min-h-[40px] px-4 py-2 rounded-xl bg-zinc-900 dark:bg-zinc-100 hover:bg-zinc-800 dark:hover:bg-white text-white dark:text-zinc-900 text-xs sm:text-sm font-semibold transition-colors"
+                  >
+                    Închide
+                  </button>
+                </div>
               </>
             ) : isJoined ? (
               <>

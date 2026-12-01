@@ -376,6 +376,26 @@ export function getRelativeOffsetISO(daysFromToday: number): string {
 }
 
 /**
+ * Advances a match's dateISO by 7-day increments until it lands on the next
+ * future occurrence of that same weekday (ideal for weekly recurring games).
+ */
+export function getNextRecurringDateISO(dateISO: string): string {
+  const parts = dateISO.split('-').map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) {
+    return getRelativeOffsetISO(7);
+  }
+  const d = new Date(parts[0], parts[1] - 1, parts[2], 12, 0, 0, 0);
+  const todayISO = getRelativeOffsetISO(0);
+  let safety = 0;
+  do {
+    d.setDate(d.getDate() + 7);
+    safety += 1;
+  } while (toLocalDateISO(d) <= todayISO && safety < 104);
+
+  return toLocalDateISO(d);
+}
+
+/**
  * Parses YYYY-MM-DD + HH:mm into a local timestamp (milliseconds).
  */
 export function getMatchStartTimestamp(dateISO: string, time: string): number {
