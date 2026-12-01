@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { LocateFixed, Globe, Map as MapIcon, Layers } from 'lucide-react';
+import { LocateFixed, Layers } from 'lucide-react';
 import type { SportCategory, UserGeoLocation, Venue } from '../types';
 import { useSportly } from '../context/SportlyContext';
 import { getPinSvgGlyph, haversineMeters } from '../utils/sportConfig';
@@ -9,14 +9,10 @@ import { getPinSvgGlyph, haversineMeters } from '../utils/sportConfig';
 const TIMISOARA_CENTER: [number, number] = [45.7537, 21.2257];
 const DEFAULT_ZOOM = 13;
 
-const OSM_LIGHT_TILES = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
-const CARTO_DARK_TILES =
-  'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
-const STREET_ATTRIBUTION =
-  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; CARTO';
-
 const ESRI_SATELLITE_TILES =
   'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+const ESRI_HYBRID_LABELS_TILES =
+  'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}';
 const ESRI_ATTRIBUTION =
   'Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics';
 
@@ -131,10 +127,10 @@ function createVenueDivIcon(
   const label = venue.isFree ? 'Gratis' : `${venue.hourlyRate} RON`;
 
   const ringShadow = isSelected
-    ? '0 0 0 3px #10B981, 0 6px 16px rgba(0,0,0,0.35)'
+    ? '0 0 0 3px #10B981, 0 6px 16px rgba(0,0,0,0.45)'
     : activeMatchesCount > 0
-    ? '0 0 0 2.5px #F59E0B, 0 4px 12px rgba(245,158,11,0.4)'
-    : '0 3px 10px rgba(0,0,0,0.28)';
+    ? '0 0 0 2.5px #F59E0B, 0 4px 12px rgba(245,158,11,0.45)'
+    : '0 3px 10px rgba(0,0,0,0.4)';
 
   const pulseHtml = isSelected
     ? `<span class="pin-pulse-ring" style="position:absolute;inset:-6px;border-radius:9999px;background:#10B981;pointer-events:none;"></span>`
@@ -142,7 +138,7 @@ function createVenueDivIcon(
 
   const activeMatchBadgeHtml =
     activeMatchesCount > 0
-      ? `<span style="position:absolute;top:-6px;right:-8px;z-index:4;min-width:18px;height:18px;padding:0 4px;border-radius:9999px;background:#F59E0B;color:#FFFFFF;border:2px solid #FFFFFF;font-size:10px;font-weight:800;line-height:14px;display:inline-flex;align-items:center;justify-content:center;box-shadow:0 2px 5px rgba(0,0,0,0.3);pointer-events:none;">${activeMatchesCount}</span>`
+      ? `<span style="position:absolute;top:-6px;right:-8px;z-index:4;min-width:18px;height:18px;padding:0 4px;border-radius:9999px;background:#F59E0B;color:#FFFFFF;border:2px solid #FFFFFF;font-size:10px;font-weight:800;line-height:14px;display:inline-flex;align-items:center;justify-content:center;box-shadow:0 2px 5px rgba(0,0,0,0.35);pointer-events:none;">${activeMatchesCount}</span>`
       : '';
 
   const resolvedSport =
@@ -152,7 +148,7 @@ function createVenueDivIcon(
   const glyphSvg = getPinSvgGlyph(resolvedSport, glyphColor);
 
   const labelHtml = showLabel
-    ? `<span style="position:absolute;top:34px;left:50%;transform:translateX(-50%);white-space:nowrap;padding:1.5px 6px;border-radius:9999px;font-size:10px;font-weight:700;line-height:1.25;background:${badgeBg};color:${badgeText};border:1px solid ${badgeBorder};box-shadow:0 2px 6px rgba(0,0,0,0.22);pointer-events:none;">${label}</span>`
+    ? `<span style="position:absolute;top:34px;left:50%;transform:translateX(-50%);white-space:nowrap;padding:1.5px 6px;border-radius:9999px;font-size:10px;font-weight:700;line-height:1.25;background:${badgeBg};color:${badgeText};border:1px solid ${badgeBorder};box-shadow:0 2px 6px rgba(0,0,0,0.35);pointer-events:none;">${label}</span>`
     : '';
 
   const html = `<div style="position:relative;width:32px;height:32px;margin:0;padding:0;display:block;box-sizing:border-box;">${pulseHtml}<div style="position:relative;z-index:2;width:32px;height:32px;border-radius:9999px;background:${pinFill};border:2px solid ${pinStroke};box-shadow:${ringShadow};display:flex;align-items:center;justify-content:center;box-sizing:border-box;">${glyphSvg}</div>${activeMatchBadgeHtml}${labelHtml}</div>`;
@@ -169,14 +165,14 @@ function createVenueDivIcon(
 function createClusterDivIcon(cluster: VenueCluster): L.DivIcon {
   const count = cluster.venues.length;
   const mostlyFree = cluster.freeCount >= count / 2;
-  const ringColor = mostlyFree ? '#10B981' : '#71717A';
+  const ringColor = mostlyFree ? '#10B981' : '#A1A1AA';
 
   const matchPillHtml =
     cluster.activeMatchesTotal > 0
-      ? `<span style="position:absolute;top:-5px;right:-7px;z-index:4;padding:0 5px;height:18px;border-radius:9999px;background:#F59E0B;color:#FFFFFF;border:2px solid #FFFFFF;font-size:10px;font-weight:800;line-height:14px;display:inline-flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,0.3);pointer-events:none;">${cluster.activeMatchesTotal}</span>`
+      ? `<span style="position:absolute;top:-5px;right:-7px;z-index:4;padding:0 5px;height:18px;border-radius:9999px;background:#F59E0B;color:#FFFFFF;border:2px solid #FFFFFF;font-size:10px;font-weight:800;line-height:14px;display:inline-flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,0.35);pointer-events:none;">${cluster.activeMatchesTotal}</span>`
       : '';
 
-  const html = `<div style="position:relative;width:40px;height:40px;margin:0;padding:0;display:block;box-sizing:border-box;"><div style="position:relative;z-index:2;width:40px;height:40px;border-radius:9999px;background:#18181B;color:#FFFFFF;border:2.5px solid ${ringColor};box-shadow:0 4px 14px rgba(0,0,0,0.35);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;line-height:1;box-sizing:border-box;">${count}</div>${matchPillHtml}<span style="position:absolute;top:42px;left:50%;transform:translateX(-50%);white-space:nowrap;padding:1.5px 6px;border-radius:9999px;font-size:9.5px;font-weight:700;line-height:1.2;background:rgba(24,24,27,0.92);color:#FAFAFA;border:1px solid #3F3F46;box-shadow:0 2px 5px rgba(0,0,0,0.2);pointer-events:none;">${cluster.zoneLabel}</span></div>`;
+  const html = `<div style="position:relative;width:40px;height:40px;margin:0;padding:0;display:block;box-sizing:border-box;"><div style="position:relative;z-index:2;width:40px;height:40px;border-radius:9999px;background:rgba(24,24,27,0.94);color:#FFFFFF;border:2.5px solid ${ringColor};box-shadow:0 4px 14px rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;line-height:1;box-sizing:border-box;">${count}</div>${matchPillHtml}<span style="position:absolute;top:42px;left:50%;transform:translateX(-50%);white-space:nowrap;padding:1.5px 6px;border-radius:9999px;font-size:9.5px;font-weight:700;line-height:1.2;background:rgba(24,24,27,0.92);color:#FAFAFA;border:1px solid #3F3F46;box-shadow:0 2px 6px rgba(0,0,0,0.35);pointer-events:none;">${cluster.zoneLabel}</span></div>`;
 
   return L.divIcon({
     className: 'sportly-custom-pin',
@@ -187,7 +183,7 @@ function createClusterDivIcon(cluster: VenueCluster): L.DivIcon {
 }
 
 function createUserLocationDivIcon(label: string): L.DivIcon {
-  const html = `<div style="position:relative;width:24px;height:24px;margin:0;padding:0;display:block;box-sizing:border-box;"><span class="pin-pulse-ring" style="position:absolute;inset:-8px;border-radius:9999px;background:#0EA5E9;pointer-events:none;"></span><div style="position:relative;z-index:2;width:24px;height:24px;border-radius:9999px;background:#0284C7;border:3px solid #FFFFFF;box-shadow:0 0 0 2px #0369A1, 0 4px 10px rgba(2,132,199,0.5);box-sizing:border-box;"></div><span style="position:absolute;top:26px;left:50%;transform:translateX(-50%);white-space:nowrap;padding:1.5px 6px;border-radius:9999px;font-size:10px;font-weight:700;line-height:1.2;background:#0369A1;color:#FFFFFF;border:1px solid #7DD3FC;box-shadow:0 2px 6px rgba(0,0,0,0.25);pointer-events:none;">${label}</span></div>`;
+  const html = `<div style="position:relative;width:24px;height:24px;margin:0;padding:0;display:block;box-sizing:border-box;"><span class="pin-pulse-ring" style="position:absolute;inset:-8px;border-radius:9999px;background:#0EA5E9;pointer-events:none;"></span><div style="position:relative;z-index:2;width:24px;height:24px;border-radius:9999px;background:#0284C7;border:3px solid #FFFFFF;box-shadow:0 0 0 2px #0369A1, 0 4px 10px rgba(2,132,199,0.5);box-sizing:border-box;"></div><span style="position:absolute;top:26px;left:50%;transform:translateX(-50%);white-space:nowrap;padding:1.5px 6px;border-radius:9999px;font-size:10px;font-weight:700;line-height:1.2;background:#0369A1;color:#FFFFFF;border:1px solid #7DD3FC;box-shadow:0 2px 6px rgba(0,0,0,0.3);pointer-events:none;">${label}</span></div>`;
 
   return L.divIcon({
     className: 'sportly-custom-pin',
@@ -198,7 +194,7 @@ function createUserLocationDivIcon(label: string): L.DivIcon {
 }
 
 function createDraftPinIcon(): L.DivIcon {
-  const html = `<div style="position:relative;width:32px;height:32px;margin:0;padding:0;display:block;box-sizing:border-box;"><span class="pin-pulse-ring" style="position:absolute;inset:-7px;border-radius:9999px;background:#F59E0B;pointer-events:none;"></span><div style="position:relative;z-index:2;width:32px;height:32px;border-radius:9999px;background:#F59E0B;border:3px solid #FFFFFF;box-shadow:0 0 0 3px #18181B, 0 6px 14px rgba(0,0,0,0.4);display:flex;align-items:center;justify-content:center;box-sizing:border-box;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></div><span style="position:absolute;top:34px;left:50%;transform:translateX(-50%);white-space:nowrap;padding:2px 7px;border-radius:9999px;font-size:10px;font-weight:700;line-height:1.25;background:#18181B;color:#FAFAFA;border:1px solid #F59E0B;box-shadow:0 2px 8px rgba(0,0,0,0.3);pointer-events:none;">Pin nou</span></div>`;
+  const html = `<div style="position:relative;width:32px;height:32px;margin:0;padding:0;display:block;box-sizing:border-box;"><span class="pin-pulse-ring" style="position:absolute;inset:-7px;border-radius:9999px;background:#F59E0B;pointer-events:none;"></span><div style="position:relative;z-index:2;width:32px;height:32px;border-radius:9999px;background:#F59E0B;border:3px solid #FFFFFF;box-shadow:0 0 0 3px #18181B, 0 6px 14px rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;box-sizing:border-box;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></div><span style="position:absolute;top:34px;left:50%;transform:translateX(-50%);white-space:nowrap;padding:2px 7px;border-radius:9999px;font-size:10px;font-weight:700;line-height:1.25;background:#18181B;color:#FAFAFA;border:1px solid #F59E0B;box-shadow:0 2px 8px rgba(0,0,0,0.35);pointer-events:none;">Pin nou</span></div>`;
 
   return L.divIcon({
     className: 'sportly-custom-pin',
@@ -225,15 +221,12 @@ export const TimisoaraMap: React.FC<TimisoaraMapProps> = ({
   recenterSignal = 0,
   activeSportIcon,
 }) => {
-  const { activeTab, theme } = useSportly();
-  const [mapStyle, setMapStyle] = useState<'street' | 'satellite'>('street');
+  const { activeTab } = useSportly();
   const [clusteringEnabled, setClusteringEnabled] = useState<boolean>(!compact);
   const [zoomLevel, setZoomLevel] = useState<number>(DEFAULT_ZOOM);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
-  const streetLayerRef = useRef<L.TileLayer | null>(null);
-  const satelliteLayerRef = useRef<L.TileLayer | null>(null);
   const markersLayerRef = useRef<L.LayerGroup | null>(null);
   const userMarkerRef = useRef<L.Marker | null>(null);
   const draftMarkerRef = useRef<L.Marker | null>(null);
@@ -241,13 +234,12 @@ export const TimisoaraMap: React.FC<TimisoaraMapProps> = ({
   const onSelectRef = useRef(onSelectVenue);
   const isAddingRef = useRef(isAddingVenueMode);
   const onMapClickRef = useRef(onMapClickForNewVenue);
-  const initialThemeRef = useRef(theme);
 
   onSelectRef.current = onSelectVenue;
   isAddingRef.current = isAddingVenueMode;
   onMapClickRef.current = onMapClickForNewVenue;
 
-  // Initialize Leaflet Map once safely
+  // Initialize Leaflet Satellite Map once safely (zero API keys required)
   useEffect(() => {
     const container = containerRef.current;
     if (!container || mapRef.current) return;
@@ -262,26 +254,22 @@ export const TimisoaraMap: React.FC<TimisoaraMapProps> = ({
 
     L.control.zoom({ position: 'bottomright' }).addTo(map);
 
-    const initialTiles =
-      initialThemeRef.current === 'dark' ? CARTO_DARK_TILES : OSM_LIGHT_TILES;
-
-    const streetLayer = L.tileLayer(initialTiles, {
-      attribution: STREET_ATTRIBUTION,
+    L.tileLayer(ESRI_SATELLITE_TILES, {
+      attribution: ESRI_ATTRIBUTION,
       maxNativeZoom: 19,
       maxZoom: 20,
     }).addTo(map);
 
-    const satelliteLayer = L.tileLayer(ESRI_SATELLITE_TILES, {
-      attribution: ESRI_ATTRIBUTION,
+    L.tileLayer(ESRI_HYBRID_LABELS_TILES, {
       maxNativeZoom: 19,
       maxZoom: 20,
-    });
+      opacity: 0.9,
+      pane: 'overlayPane',
+    }).addTo(map);
 
     const markersLayer = L.layerGroup().addTo(map);
 
     mapRef.current = map;
-    streetLayerRef.current = streetLayer;
-    satelliteLayerRef.current = satelliteLayer;
     markersLayerRef.current = markersLayer;
 
     map.on('zoomend', () => {
@@ -308,20 +296,11 @@ export const TimisoaraMap: React.FC<TimisoaraMapProps> = ({
       resizeObserver.disconnect();
       map.remove();
       mapRef.current = null;
-      streetLayerRef.current = null;
-      satelliteLayerRef.current = null;
       markersLayerRef.current = null;
       userMarkerRef.current = null;
       draftMarkerRef.current = null;
     };
   }, []);
-
-  // Sync street tile layer with Light / Dark mode seamlessly
-  useEffect(() => {
-    const street = streetLayerRef.current;
-    if (!street) return;
-    street.setUrl(theme === 'dark' ? CARTO_DARK_TILES : OSM_LIGHT_TILES);
-  }, [theme]);
 
   // Re-validate size whenever Map or Create tab becomes active so pins never drift
   useEffect(() => {
@@ -331,22 +310,6 @@ export const TimisoaraMap: React.FC<TimisoaraMapProps> = ({
     const t = window.setTimeout(() => map.invalidateSize(), 150);
     return () => window.clearTimeout(t);
   }, [activeTab]);
-
-  // Toggle between Street Map and Satellite View
-  useEffect(() => {
-    const map = mapRef.current;
-    const street = streetLayerRef.current;
-    const satellite = satelliteLayerRef.current;
-    if (!map || !street || !satellite) return;
-
-    if (mapStyle === 'satellite') {
-      if (map.hasLayer(street)) map.removeLayer(street);
-      if (!map.hasLayer(satellite)) satellite.addTo(map);
-    } else {
-      if (map.hasLayer(satellite)) map.removeLayer(satellite);
-      if (!map.hasLayer(street)) street.addTo(map);
-    }
-  }, [mapStyle]);
 
   // Render zone clusters (at zoom < 14) OR exact 32x32 [16, 16] court pins (at zoom >= 14)
   useEffect(() => {
@@ -362,7 +325,7 @@ export const TimisoaraMap: React.FC<TimisoaraMapProps> = ({
       zoomLevel < 14 &&
       venues.length > 26;
 
-    const radiusMeters = zoomLevel <= 12 ? 900 : 520;
+    const radiusMeters = zoomLevel <= 12 ? 1200 : 820;
     const { clusters, singles } = shouldCluster
       ? buildSpatialClusters(
           venues,
@@ -558,7 +521,7 @@ export const TimisoaraMap: React.FC<TimisoaraMapProps> = ({
 
     map.flyTo(
       [target.lat, target.lng],
-      Math.max(map.getZoom(), compact ? 15 : 17),
+      Math.max(map.getZoom(), compact ? 16 : 17),
       {
         duration: 0.55,
       }
@@ -586,7 +549,7 @@ export const TimisoaraMap: React.FC<TimisoaraMapProps> = ({
 
   return (
     <div
-      className={`sportly-leaflet-wrapper relative z-10 isolate w-full ${resolvedHeightCls} rounded-2xl overflow-hidden border shadow-sport bg-zinc-100 dark:bg-zinc-900 ${
+      className={`sportly-leaflet-wrapper relative z-10 isolate w-full ${resolvedHeightCls} rounded-2xl overflow-hidden border shadow-sport bg-zinc-900 ${
         isAddingVenueMode
           ? 'sportly-add-cursor border-amber-400 ring-2 ring-amber-400/50'
           : 'border-zinc-200/85 dark:border-zinc-800'
@@ -595,77 +558,50 @@ export const TimisoaraMap: React.FC<TimisoaraMapProps> = ({
       <div ref={containerRef} className="w-full h-full" />
 
       {/* Top-Left Minimal Pin Legend */}
-      <div className="absolute top-3 left-3 z-[450] inline-flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md border border-zinc-200/80 dark:border-zinc-800 shadow-sm pointer-events-auto max-w-[calc(100%-195px)]">
-        <div className="flex items-center gap-1.5 text-[11px] font-semibold text-zinc-700 dark:text-zinc-200">
+      <div className="absolute top-3 left-3 z-[450] inline-flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-zinc-900/85 backdrop-blur-md border border-zinc-700/80 shadow-sm pointer-events-auto">
+        <div className="flex items-center gap-1.5 text-[11px] font-semibold text-zinc-100">
           <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0" />
           <span>Gratis</span>
         </div>
-        <div className="flex items-center gap-1.5 text-[11px] font-semibold text-zinc-700 dark:text-zinc-200">
-          <span className="w-2.5 h-2.5 rounded-full bg-zinc-900 dark:bg-zinc-300 border border-zinc-400 dark:border-zinc-600 shrink-0" />
+        <div className="flex items-center gap-1.5 text-[11px] font-semibold text-zinc-100">
+          <span className="w-2.5 h-2.5 rounded-full bg-zinc-950 border border-zinc-400 shrink-0" />
           <span>Cu plată</span>
         </div>
-        <div className="hidden sm:flex items-center gap-1 text-[11px] font-semibold text-amber-600 dark:text-amber-400">
-          <span className="w-3.5 h-3.5 rounded-full bg-amber-500 text-white text-[9px] font-bold inline-flex items-center justify-center shrink-0">
-            1
-          </span>
-          <span>Meci</span>
-        </div>
+        {!compact && (
+          <div className="hidden sm:flex items-center gap-1 text-[11px] font-semibold text-amber-400">
+            <span className="w-3.5 h-3.5 rounded-full bg-amber-500 text-white text-[9px] font-bold inline-flex items-center justify-center shrink-0">
+              1
+            </span>
+            <span>Meci</span>
+          </div>
+        )}
       </div>
 
       {/* Bottom-Left Clustering Toggle Pill */}
-      <div className="absolute bottom-3 left-3 z-[450] pointer-events-auto">
-        <button
-          type="button"
-          onClick={() => setClusteringEnabled((v) => !v)}
-          className={`min-h-[34px] px-2.5 py-1 rounded-xl text-[11px] font-semibold inline-flex items-center gap-1.5 border shadow-sm backdrop-blur-md transition-all ${
-            clusteringEnabled
-              ? 'bg-white/90 dark:bg-zinc-900/90 text-zinc-800 dark:text-zinc-100 border-zinc-200/90 dark:border-zinc-700'
-              : 'bg-white/80 dark:bg-zinc-900/80 text-zinc-500 dark:text-zinc-400 border-zinc-200/70 dark:border-zinc-800'
-          }`}
-          title="Comută gruparea automată pe zone la zoom mic"
-        >
-          <Layers className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-          <span>{clusteringEnabled ? 'Grupare zone' : 'Toți pin-ii'}</span>
-        </button>
-      </div>
-
-      {/* Top-Right Controls: Street vs Satellite Toggle + Recenter */}
-      <div className="absolute top-3 right-3 z-[450] flex items-center gap-1.5 pointer-events-auto">
-        <div className="inline-flex items-center bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md p-1 rounded-xl border border-zinc-200/80 dark:border-zinc-800 shadow-sm">
+      {venues.length > 26 && (
+        <div className="absolute bottom-3 left-3 z-[450] pointer-events-auto">
           <button
             type="button"
-            onClick={() => setMapStyle('street')}
-            className={`min-h-[30px] px-2.5 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 transition-all ${
-              mapStyle === 'street'
-                ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 shadow-sm'
-                : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100'
-            }`}
+            onClick={() => setClusteringEnabled((v) => !v)}
+            className="min-h-[34px] px-2.5 py-1 rounded-xl text-[11px] font-semibold inline-flex items-center gap-1.5 border shadow-sm backdrop-blur-md bg-zinc-900/85 text-zinc-100 border-zinc-700/80 hover:bg-zinc-900 transition-all"
+            title="Comută gruparea automată pe zone la zoom mic"
           >
-            <MapIcon className="w-3.5 h-3.5" />
-            <span>Stradă</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setMapStyle('satellite')}
-            className={`min-h-[30px] px-2.5 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 transition-all ${
-              mapStyle === 'satellite'
-                ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 shadow-sm'
-                : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100'
-            }`}
-          >
-            <Globe className="w-3.5 h-3.5" />
-            <span>Satelit</span>
+            <Layers className="w-3.5 h-3.5 text-emerald-400" />
+            <span>{clusteringEnabled ? 'Grupare zone' : 'Toți pin-ii'}</span>
           </button>
         </div>
+      )}
 
+      {/* Top-Right Recenter Button */}
+      <div className="absolute top-3 right-3 z-[450] pointer-events-auto">
         <button
           type="button"
           onClick={handleRecenter}
           title="Vedere generală Timișoara"
           aria-label="Vedere generală Timișoara"
-          className="min-h-[38px] min-w-[38px] rounded-xl bg-white/90 dark:bg-zinc-900/90 hover:bg-white dark:hover:bg-zinc-800 backdrop-blur-md border border-zinc-200/80 dark:border-zinc-800 shadow-sm text-zinc-700 dark:text-zinc-200 inline-flex items-center justify-center transition-colors"
+          className="min-h-[36px] min-w-[36px] rounded-xl bg-zinc-900/85 hover:bg-zinc-900 backdrop-blur-md border border-zinc-700/80 shadow-sm text-zinc-100 inline-flex items-center justify-center transition-colors"
         >
-          <LocateFixed className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+          <LocateFixed className="w-4 h-4 text-emerald-400" />
         </button>
       </div>
     </div>
