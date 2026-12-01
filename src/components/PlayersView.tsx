@@ -13,6 +13,7 @@ import {
   SKILL_STYLE,
   SPORT_CATEGORIES,
   SPORT_CONFIG,
+  isMatchPast,
 } from '../utils/sportConfig';
 import { Avatar } from './Avatar';
 
@@ -32,15 +33,23 @@ export const PlayersView: React.FC = () => {
   );
   const [onlyInMatches, setOnlyInMatches] = useState<boolean>(false);
 
-  const activeMatchesCountByUser = useMemo(() => {
-    const counts: Record<string, number> = {};
+  const { activeMatchesCountByUser, allMatchesCountByUser } = useMemo(() => {
+    const activeCounts: Record<string, number> = {};
+    const totalCounts: Record<string, number> = {};
     for (const m of matches) {
+      const expired = isMatchPast(m);
       const participants = new Set<string>([m.hostId, ...m.playerIds]);
       for (const uid of participants) {
-        counts[uid] = (counts[uid] || 0) + 1;
+        totalCounts[uid] = (totalCounts[uid] || 0) + 1;
+        if (!expired) {
+          activeCounts[uid] = (activeCounts[uid] || 0) + 1;
+        }
       }
     }
-    return counts;
+    return {
+      activeMatchesCountByUser: activeCounts,
+      allMatchesCountByUser: totalCounts,
+    };
   }, [matches]);
 
   const allPlayers = useMemo(() => {
@@ -235,7 +244,8 @@ export const PlayersView: React.FC = () => {
           {filteredPlayers.map((player) => {
             const isMe = player.id === currentUserId;
             const activeMatchesCount = activeMatchesCountByUser[player.id] || 0;
-            const totalPlayed = player.matchesPlayedBase + activeMatchesCount;
+            const totalPlayed =
+              player.matchesPlayedBase + (allMatchesCountByUser[player.id] || 0);
 
             return (
               <button

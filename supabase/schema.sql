@@ -127,7 +127,7 @@ alter table public.match_equipment enable row level security;
 
 -- Profiles
 create policy "Public read profiles" on public.profiles
-  for select to anon, authenticated using (true);
+  for select to anon, authenticated using (id not like 'user-%');
 
 create policy "Users insert own profile" on public.profiles
   for insert to authenticated
@@ -148,7 +148,7 @@ create policy "Authenticated insert own custom_venues" on public.custom_venues
 
 -- Matches
 create policy "Public read matches" on public.matches
-  for select to anon, authenticated using (true);
+  for select to anon, authenticated using (host_id not like 'user-%');
 
 create policy "Authenticated insert matches" on public.matches
   for insert to authenticated
@@ -165,7 +165,7 @@ create policy "Host delete own matches" on public.matches
 
 -- Match Participants
 create policy "Public read participants" on public.match_participants
-  for select to anon, authenticated using (true);
+  for select to anon, authenticated using (user_id not like 'user-%');
 
 create policy "Authenticated join match" on public.match_participants
   for insert to authenticated
@@ -190,7 +190,7 @@ create policy "Authenticated post message" on public.match_messages
 
 -- Venue Reports
 create policy "Public read venue_reports" on public.venue_reports
-  for select to anon, authenticated using (true);
+  for select to anon, authenticated using (user_id not like 'user-%');
 
 create policy "Authenticated insert own venue_reports" on public.venue_reports
   for insert to authenticated

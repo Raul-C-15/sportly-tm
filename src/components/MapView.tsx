@@ -42,6 +42,7 @@ import {
   formatMatchDateTime,
   formatRelativeMessageTime,
   haversineMeters,
+  isMatchPast,
 } from '../utils/sportConfig';
 import { TimisoaraMap } from './TimisoaraMap';
 
@@ -186,7 +187,9 @@ export const MapView: React.FC = () => {
 
   const matchCountByVenueId = useMemo(() => {
     const counts: Record<string, number> = {};
+    const now = Date.now();
     for (const m of matches) {
+      if (isMatchPast(m, now)) continue;
       counts[m.venueId] = (counts[m.venueId] || 0) + 1;
     }
     return counts;
@@ -618,7 +621,9 @@ export const MapView: React.FC = () => {
     showCloseBtn?: () => void,
     inListView = false
   ) => {
-    const venueMatches = matches.filter((m) => m.venueId === venue.id);
+    const venueMatches = matches.filter(
+      (m) => m.venueId === venue.id && !isMatchPast(m)
+    );
     const vReports = reportsByVenueId[venue.id] || [];
     const latestReport = vReports[0];
     const tagFrequencyMap = new Map<string, number>();

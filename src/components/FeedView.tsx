@@ -13,7 +13,9 @@ import {
   SKILL_LEVELS,
   SPORT_CATEGORIES,
   SPORT_CONFIG,
+  getMatchStartTimestamp,
   haversineMeters,
+  isMatchPast,
 } from '../utils/sportConfig';
 import { MatchCard } from './MatchCard';
 
@@ -37,6 +39,12 @@ export const FeedView: React.FC = () => {
   >('Toate nivelurile');
   const [selectedCost, setSelectedCost] = useState<CostFilter>('Toate');
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNowMs(Date.now()), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
 
   useEffect(() => {
     if (feedResetSignal > 0) {
@@ -72,10 +80,15 @@ export const FeedView: React.FC = () => {
     return map;
   }, [venues]);
 
+  const activeMatches = useMemo(
+    () => matches.filter((m) => !isMatchPast(m, nowMs)),
+    [matches, nowMs]
+  );
+
   const filteredMatchesWithDistance = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
 
-    const filtered = matches.filter((m) => {
+    const filtered = activeMatches.filter((m) => {
       if (selectedSport !== 'Toate' && m.sport !== selectedSport) {
         return false;
       }
@@ -127,11 +140,17 @@ export const FeedView: React.FC = () => {
           (a.distanceMeters ?? Number.MAX_SAFE_INTEGER) -
           (b.distanceMeters ?? Number.MAX_SAFE_INTEGER)
       );
+    } else {
+      mapped.sort(
+        (a, b) =>
+          getMatchStartTimestamp(a.match.dateISO, a.match.time) -
+          getMatchStartTimestamp(b.match.dateISO, b.match.time)
+      );
     }
 
     return mapped;
   }, [
-    matches,
+    activeMatches,
     selectedSport,
     selectedSkill,
     selectedCost,
@@ -141,12 +160,12 @@ export const FeedView: React.FC = () => {
   ]);
 
   const sportCounts = useMemo(() => {
-    const counts: Record<string, number> = { Toate: matches.length };
+    const counts: Record<string, number> = { Toate: activeMatches.length };
     for (const s of SPORT_CATEGORIES) {
-      counts[s] = matches.filter((m) => m.sport === s).length;
+      counts[s] = activeMatches.filter((m) => m.sport === s).length;
     }
     return counts;
-  }, [matches]);
+  }, [activeMatches]);
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-5 pb-28 md:pb-12">

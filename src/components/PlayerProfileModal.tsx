@@ -13,6 +13,8 @@ import {
   SKILL_STYLE,
   SPORT_CONFIG,
   formatMatchDateTime,
+  getMatchStartTimestamp,
+  isMatchPast,
 } from '../utils/sportConfig';
 import { Avatar } from './Avatar';
 
@@ -63,13 +65,20 @@ export const PlayerProfileModal: React.FC = () => {
   if (!player) return null;
 
   const isMe = player.id === currentUserId;
-  const playerActiveMatches = matches.filter(
+  const allPlayerMatches = matches.filter(
     (m) => m.playerIds.includes(player.id) || m.hostId === player.id
   );
+  const playerActiveMatches = allPlayerMatches
+    .filter((m) => !isMatchPast(m))
+    .sort(
+      (a, b) =>
+        getMatchStartTimestamp(a.dateISO, a.time) -
+        getMatchStartTimestamp(b.dateISO, b.time)
+    );
   const hostedMatchesCount = matches.filter(
     (m) => m.hostId === player.id
   ).length;
-  const totalPlayed = player.matchesPlayedBase + playerActiveMatches.length;
+  const totalPlayed = player.matchesPlayedBase + allPlayerMatches.length;
 
   return (
     <div

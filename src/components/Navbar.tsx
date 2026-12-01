@@ -18,7 +18,10 @@ import {
 import { useSportly } from '../context/SportlyContext';
 import { Avatar } from './Avatar';
 import { isRunningStandalonePwa } from './InstallPwaBanner';
-import { formatRelativeMessageTime } from '../utils/sportConfig';
+import {
+  formatRelativeMessageTime,
+  isMatchPast,
+} from '../utils/sportConfig';
 import type { ActiveTab, AppNotification } from '../types';
 
 export const Navbar: React.FC = () => {
@@ -70,8 +73,10 @@ export const Navbar: React.FC = () => {
     };
   }, [notifOpen]);
 
-  const myJoinedCount = matches.filter((m) =>
-    m.playerIds.includes(currentUserId)
+  const myJoinedCount = matches.filter(
+    (m) =>
+      !isMatchPast(m) &&
+      (m.playerIds.includes(currentUserId) || m.hostId === currentUserId)
   ).length;
 
   const desktopLinks: { id: ActiveTab; label: string }[] = [

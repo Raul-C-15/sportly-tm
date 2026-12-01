@@ -17,6 +17,8 @@ import {
   formatMatchDateTime,
   formatRON,
   getSportIcon,
+  isMatchInProgress,
+  isMatchPast,
 } from '../utils/sportConfig';
 import { Avatar } from './Avatar';
 
@@ -46,6 +48,8 @@ export const MatchCard: React.FC<MatchCardProps> = ({
   const joinedCount = match.playerIds.length + match.guestFriendsCount;
   const spotsLeft = Math.max(0, match.totalSpots - joinedCount);
   const isFull = spotsLeft === 0;
+  const isPast = isMatchPast(match);
+  const isInProgress = isMatchInProgress(match);
   const messageCount = match.messages?.length || 0;
 
   const costPerCurrentPlayer = calculateCostPerPlayer(
@@ -116,14 +120,22 @@ export const MatchCard: React.FC<MatchCardProps> = ({
         {/* Clean 2-Line Time & Location */}
         <div className="space-y-1.5 text-xs text-zinc-500 dark:text-zinc-400">
           <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-2 font-semibold text-zinc-800 dark:text-zinc-200">
-              <Calendar className="w-3.5 h-3.5 text-zinc-400 dark:text-zinc-500 shrink-0" />
-              {formatMatchDateTime(
-                match.dateISO,
-                match.time,
-                match.displayDayHint
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="inline-flex items-center gap-2 font-semibold text-zinc-800 dark:text-zinc-200">
+                <Calendar className="w-3.5 h-3.5 text-zinc-400 dark:text-zinc-500 shrink-0" />
+                {formatMatchDateTime(
+                  match.dateISO,
+                  match.time,
+                  match.displayDayHint
+                )}
+              </span>
+              {isInProgress && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-400">
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+                  În desfășurare
+                </span>
               )}
-            </span>
+            </div>
 
             {messageCount > 0 && (
               <button
@@ -218,7 +230,11 @@ export const MatchCard: React.FC<MatchCardProps> = ({
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
-          {isJoined ? (
+          {isPast ? (
+            <span className="min-h-[36px] px-3 py-1.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 font-semibold text-xs inline-flex items-center">
+              Încheiat
+            </span>
+          ) : isJoined ? (
             <>
               <span className="min-h-[36px] px-3 py-1.5 rounded-xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 font-semibold text-xs inline-flex items-center gap-1">
                 <Check className="w-3.5 h-3.5 stroke-[2.5]" />

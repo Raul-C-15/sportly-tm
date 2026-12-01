@@ -40,6 +40,8 @@ import {
   formatMatchDateTime,
   formatRON,
   calculateCostPerPlayer,
+  getMatchStartTimestamp,
+  isMatchPast,
   normalizeRevolutTag,
 } from '../utils/sportConfig';
 import { Avatar } from './Avatar';
@@ -65,8 +67,8 @@ export const ProfileView: React.FC = () => {
   const [isEditing, setIsEditing] = useState<boolean>(false);
   const [confirmReset, setConfirmReset] = useState<boolean>(false);
   const [myMatchesFilter, setMyMatchesFilter] = useState<
-    'all' | 'hosted' | 'joined'
-  >('all');
+    'upcoming' | 'hosted' | 'joined' | 'past'
+  >('upcoming');
 
   const isStandalone = isRunningStandalonePwa();
 
@@ -165,17 +167,40 @@ export const ProfileView: React.FC = () => {
     );
   }, [matches, currentUserId]);
 
+  const myActiveMatches = useMemo(() => {
+    return myMatches
+      .filter((m) => !isMatchPast(m))
+      .sort(
+        (a, b) =>
+          getMatchStartTimestamp(a.dateISO, a.time) -
+          getMatchStartTimestamp(b.dateISO, b.time)
+      );
+  }, [myMatches]);
+
+  const myPastMatches = useMemo(() => {
+    return myMatches
+      .filter((m) => isMatchPast(m))
+      .sort(
+        (a, b) =>
+          getMatchStartTimestamp(b.dateISO, b.time) -
+          getMatchStartTimestamp(a.dateISO, a.time)
+      );
+  }, [myMatches]);
+
   const filteredMyMatches = useMemo(() => {
+    if (myMatchesFilter === 'past') {
+      return myPastMatches;
+    }
     if (myMatchesFilter === 'hosted') {
-      return myMatches.filter((m) => m.hostId === currentUserId);
+      return myActiveMatches.filter((m) => m.hostId === currentUserId);
     }
     if (myMatchesFilter === 'joined') {
-      return myMatches.filter(
+      return myActiveMatches.filter(
         (m) => m.playerIds.includes(currentUserId) && m.hostId !== currentUserId
       );
     }
-    return myMatches;
-  }, [myMatches, myMatchesFilter, currentUserId]);
+    return myActiveMatches;
+  }, [myActiveMatches, myPastMatches, myMatchesFilter, currentUserId]);
 
   const totalMatchesPlayed = currentUser.matchesPlayedBase + myMatches.length;
 
@@ -518,7 +543,7 @@ export const ProfileView: React.FC = () => {
                 </div>
                 <div className="p-3 rounded-xl bg-zinc-50 dark:bg-zinc-800/40 border border-zinc-200/70 dark:border-zinc-800 text-center">
                   <span className="block text-lg sm:text-xl font-bold text-emerald-600 dark:text-emerald-400">
-                    {myMatches.length}
+                    {myActiveMatches.length}
                   </span>
                   <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
                     Meciuri active
@@ -631,20 +656,35 @@ export const ProfileView: React.FC = () => {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
           <h2 className="text-base sm:text-lg font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
             <CalendarCheck2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-            <span>Meciurile mele ({myMatches.length})</span>
+            <span>
+              Meciurile mele (
+              {myMatchesFilter === 'past'
+                ? `${myPastMatches.length} trecute`
+                : `${myActiveMatches.length} active`}
+              )
+            </span>
           </h2>
 
-          <div className="inline-flex items-center bg-zinc-100 dark:bg-zinc-800 p-1 rounded-xl self-start sm:self-auto">
+          <div className="inline-flex flex-wrap items-center bg-zinc-100 dark:bg-zinc-800 p-1 rounded-xl self-start sm:self-auto gap-0.5">
             {[
-              { id: 'all', label: 'Toate' },
+              { id: 'upcoming', label: 'Viitoare' },
               { id: 'hosted', label: 'Organizate' },
               { id: 'joined', label: 'Înscris' },
+              {
+                id: 'past',
+                label:
+                  myPastMatches.length > 0
+                    ? `Trecute (${myPastMatches.length})`
+                    : 'Trecute',
+              },
             ].map((tab) => (
               <button
                 key={tab.id}
                 type="button"
                 onClick={() =>
-                  setMyMatchesFilter(tab.id as 'all' | 'hosted' | 'joined')
+                  setMyMatchesFilter(
+                    tab.id as 'upcoming' | 'hosted' | 'joined' | 'past'
+                  )
                 }
                 className={`min-h-[30px] px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
                   myMatchesFilter === tab.id
@@ -661,10 +701,14 @@ export const ProfileView: React.FC = () => {
         {filteredMyMatches.length === 0 ? (
           <div className="rounded-xl border border-dashed border-zinc-200 dark:border-zinc-800 p-7 text-center">
             <p className="text-sm font-semibold text-zinc-800 dark:text-zinc-200">
-              Niciun meci în această categorie
+              {myMatchesFilter === 'past'
+                ? 'Niciun meci încheiat încă'
+                : 'Niciun meci activ în această categorie'}
             </p>
             <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 mb-4">
-              Intră la un meci deschis sau organizează o ieșire.
+              {myMatchesFilter === 'past'
+                ? 'Meciurile la care participi vor apărea automat aici după încheiere.'
+                : 'Intră la un meci deschis sau organizează o ieșire.'}
             </p>
             <div className="flex flex-wrap items-center justify-center gap-2">
               <button
@@ -688,6 +732,7 @@ export const ProfileView: React.FC = () => {
           <div className="space-y-2.5">
             {filteredMyMatches.map((match) => {
               const isHost = match.hostId === currentUserId;
+              const expired = isMatchPast(match);
               const count = match.playerIds.length + match.guestFriendsCount;
               const perPlayer = calculateCostPerPlayer(
                 match.totalCost,
@@ -727,6 +772,11 @@ export const ProfileView: React.FC = () => {
                         >
                           {isHost ? 'Organizator' : 'Înscris'}
                         </span>
+                        {expired && (
+                          <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-zinc-200/80 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400">
+                            Încheiat
+                          </span>
+                        )}
                         <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
                           {formatMatchDateTime(
                             match.dateISO,
@@ -747,36 +797,42 @@ export const ProfileView: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
-                    <a
-                      href={buildGoogleCalendarUrl(match, matchVenue)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={(e) => e.stopPropagation()}
-                      title="Adaugă în Google Calendar"
-                      className="min-h-[32px] px-2.5 py-1 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-[11px] font-semibold text-zinc-700 dark:text-zinc-300 inline-flex items-center gap-1"
-                    >
-                      <CalendarPlus className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
-                      <span>GCal</span>
-                    </a>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        downloadMatchIcsFile(match, matchVenue);
-                        addToast(
-                          'Fișier .ics descărcat!',
-                          'Deschide-l pentru Apple Calendar / Outlook.',
-                          'success'
-                        );
-                      }}
-                      title="Descarcă .ics"
-                      className="min-h-[32px] px-2.5 py-1 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-[11px] font-semibold text-zinc-700 dark:text-zinc-300 inline-flex items-center gap-1"
-                    >
-                      <Download className="w-3 h-3 text-zinc-400" />
-                      <span>.ics</span>
-                    </button>
-                  </div>
+                  {expired ? (
+                    <span className="text-xs font-semibold text-zinc-500 dark:text-zinc-400 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 shrink-0 self-end sm:self-center">
+                      Detalii &amp; Split →
+                    </span>
+                  ) : (
+                    <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
+                      <a
+                        href={buildGoogleCalendarUrl(match, matchVenue)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        title="Adaugă în Google Calendar"
+                        className="min-h-[32px] px-2.5 py-1 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-[11px] font-semibold text-zinc-700 dark:text-zinc-300 inline-flex items-center gap-1"
+                      >
+                        <CalendarPlus className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                        <span>GCal</span>
+                      </a>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          downloadMatchIcsFile(match, matchVenue);
+                          addToast(
+                            'Fișier .ics descărcat!',
+                            'Deschide-l pentru Apple Calendar / Outlook.',
+                            'success'
+                          );
+                        }}
+                        title="Descarcă .ics"
+                        className="min-h-[32px] px-2.5 py-1 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-[11px] font-semibold text-zinc-700 dark:text-zinc-300 inline-flex items-center gap-1"
+                      >
+                        <Download className="w-3 h-3 text-zinc-400" />
+                        <span>.ics</span>
+                      </button>
+                    </div>
+                  )}
                 </div>
               );
             })}

@@ -375,6 +375,53 @@ export function getRelativeOffsetISO(daysFromToday: number): string {
   return toLocalDateISO(d);
 }
 
+/**
+ * Parses YYYY-MM-DD + HH:mm into a local timestamp (milliseconds).
+ */
+export function getMatchStartTimestamp(dateISO: string, time: string): number {
+  const dateParts = dateISO.split('-').map(Number);
+  const timeParts = (time || '00:00').split(':').map(Number);
+  if (
+    dateParts.length === 3 &&
+    !dateParts.some(Number.isNaN) &&
+    timeParts.length >= 2 &&
+    !Number.isNaN(timeParts[0]) &&
+    !Number.isNaN(timeParts[1])
+  ) {
+    return new Date(
+      dateParts[0],
+      dateParts[1] - 1,
+      dateParts[2],
+      timeParts[0],
+      timeParts[1],
+      0,
+      0
+    ).getTime();
+  }
+  const fallback = Date.parse(`${dateISO}T${time || '00:00'}:00`);
+  return Number.isNaN(fallback) ? 0 : fallback;
+}
+
+export const MATCH_ACTIVE_DURATION_MS = 60 * 60 * 1000;
+
+export function isMatchPast(
+  match: { dateISO: string; time: string },
+  nowMs: number = Date.now()
+): boolean {
+  const startMs = getMatchStartTimestamp(match.dateISO, match.time);
+  if (!startMs) return false;
+  return nowMs >= startMs + MATCH_ACTIVE_DURATION_MS;
+}
+
+export function isMatchInProgress(
+  match: { dateISO: string; time: string },
+  nowMs: number = Date.now()
+): boolean {
+  const startMs = getMatchStartTimestamp(match.dateISO, match.time);
+  if (!startMs) return false;
+  return nowMs >= startMs && nowMs < startMs + MATCH_ACTIVE_DURATION_MS;
+}
+
 export function formatMatchDateTime(
   dateISO: string,
   time: string,

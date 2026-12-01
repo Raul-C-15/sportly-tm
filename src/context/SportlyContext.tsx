@@ -47,6 +47,7 @@ import {
   formatMatchDateTime,
   formatRON,
   haversineMeters,
+  isMatchPast,
   normalizeRevolutTag,
 } from '../utils/sportConfig';
 import {
@@ -175,9 +176,8 @@ function loadNotificationsForUser(userId: string): AppNotification[] {
   return [
     {
       id: 'welcome-notif-1',
-      title: 'Bine ai venit pe SportlyTM! 🎾⚽',
+      title: 'Bine ai venit pe SportlyTM!',
       body: 'Primești aici notificări live când se ocupă locurile, când se eliberează un loc sau când cineva scrie în chatul meciurilor tale.',
-      matchId: 'match-upt-fotbal-5v5',
       read: false,
       createdAt: Date.now() - 1000 * 60 * 18,
       kind: 'system',
@@ -202,6 +202,7 @@ function saveNotificationsForUser(
 function loadPersistedState(): SportlyPersistedState {
   purgeLegacyStorageKeys();
   const savedAllVenues = loadSavedAllVenues();
+  const isCloudMode = Boolean(resolveSupabaseConfig());
 
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
@@ -214,6 +215,33 @@ function loadPersistedState(): SportlyPersistedState {
         Array.isArray(parsed.venues) &&
         Array.isArray(parsed.matches)
       ) {
+        if (isCloudMode) {
+          const realUsers: Record<string, PlayerProfile> = {};
+          for (const [uid, u] of Object.entries(parsed.users)) {
+            if (!uid.startsWith('user-')) {
+              realUsers[uid] = u;
+            }
+          }
+          const realMatches = (parsed.matches as Match[]).filter(
+            (m) => !m.hostId.startsWith('user-')
+          );
+          const realReports = Array.isArray(parsed.venueReports)
+            ? parsed.venueReports.filter((r) => !r.userId.startsWith('user-'))
+            : [];
+
+          return {
+            version: STATE_VERSION,
+            currentUserId: '__guest__',
+            users: realUsers,
+            matches: realMatches,
+            venueReports: realReports,
+            venues:
+              savedAllVenues && savedAllVenues.length >= parsed.venues.length
+                ? savedAllVenues
+                : (parsed.venues as Venue[]),
+          };
+        }
+
         const resolvedUserId = getTabSessionUserId(parsed.users);
         return {
           ...(parsed as SportlyPersistedState),
@@ -230,6 +258,20 @@ function loadPersistedState(): SportlyPersistedState {
     }
   } catch {
     // Fallback cleanly
+  }
+
+  if (isCloudMode) {
+    return {
+      version: STATE_VERSION,
+      currentUserId: '__guest__',
+      users: {},
+      matches: [],
+      venueReports: [],
+      venues:
+        savedAllVenues && savedAllVenues.length > INITIAL_ALL_VENUES.length
+          ? savedAllVenues
+          : structuredClone(INITIAL_ALL_VENUES),
+    };
   }
 
   const initial = buildInitialState();
@@ -933,15 +975,18 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
           .from('profiles')
           .select(
             'id, revolut_tag, name, age, neighborhood, avatar_color, bio, preferred_sports, availability, vibe_tag, matches_played_base, favorite_sport'
-          ),
+          )
+          .not('id', 'like', 'user-%'),
         supabase.from('custom_venues').select('*'),
         supabase
           .from('venue_reports')
           .select('*')
+          .not('user_id', 'like', 'user-%')
           .order('created_at', { ascending: false }),
         supabase
           .from('matches')
           .select('*')
+          .not('host_id', 'like', 'user-%')
           .order('created_at', { ascending: false }),
         supabase.from('match_participants').select('*'),
         supabase
@@ -963,10 +1008,15 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
       }
 
       setState((prev) => {
-        const mergedUsers: Record<string, PlayerProfile> = { ...prev.users };
+        const mergedUsers: Record<string, PlayerProfile> = {};
+        const selfUid = cloudAuthUserIdRef.current;
+        if (selfUid && prev.users[selfUid]) {
+          mergedUsers[selfUid] = prev.users[selfUid];
+        }
         if (Array.isArray(profRows)) {
           for (const r of profRows) {
             const pid = String(r.id);
+            if (pid.startsWith('user-')) continue;
             mergedUsers[pid] = {
               id: pid,
               email: prev.users[pid]?.email,
@@ -981,7 +1031,7 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
                 : [{ sport: 'Fotbal Sintetic', level: 'Intermediar' }],
               availability: r.availability || 'Seara & Weekend',
               vibeTag: r.vibe_tag || 'Fair-play & spirit de echipă',
-              matchesPlayedBase: Number(r.matches_played_base) || 1,
+              matchesPlayedBase: Number(r.matches_played_base) || 0,
               favoriteSport: r.favorite_sport || 'Fotbal Sintetic',
             };
           }
@@ -1022,9 +1072,10 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
         const baseVerified = prev.venues.filter((v) => v.source !== 'custom');
         const nextVenues = [...cloudCustomVenues, ...baseVerified];
 
-        const nextVenueReports: VenueStatusReport[] =
-          Array.isArray(reportRows) && reportRows.length > 0
-            ? reportRows.map((rep) => ({
+        const nextVenueReports: VenueStatusReport[] = Array.isArray(reportRows)
+          ? reportRows
+              .filter((rep) => !String(rep.user_id).startsWith('user-'))
+              .map((rep) => ({
                 id: String(rep.id),
                 venueId: String(rep.venue_id),
                 userId: String(rep.user_id),
@@ -1037,10 +1088,10 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
                 note: String(rep.note || ''),
                 createdAt: Number(rep.created_at) || Date.now(),
               }))
-            : prev.venueReports || INITIAL_VENUE_REPORTS;
+          : prev.venueReports ?? [];
 
-        let nextMatches = prev.matches;
-        if (Array.isArray(matchRows) && matchRows.length > 0) {
+        let nextMatches: Match[] = [];
+        if (Array.isArray(matchRows)) {
           const partsByMatch: Record<string, string[]> = {};
           const paidByMatch: Record<string, string[]> = {};
           if (Array.isArray(partRows)) {
@@ -2147,6 +2198,15 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
         const target = latestMatches.find((m) => m.id === matchId);
         if (!target) return;
 
+        if (isMatchPast(target)) {
+          addToast(
+            'Acest meci s-a încheiat deja',
+            'Nu se mai pot face înscrieri sau retrageri pentru meciurile trecute.',
+            'info'
+          );
+          return;
+        }
+
         const actorName =
           stateRef.current.users[resolvedUid]?.name || 'Un jucător';
         const isAlreadyJoined = target.playerIds.includes(resolvedUid);
@@ -3165,7 +3225,9 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
           }
         : Object.values(state.users)[0]);
 
-  const venueReports = state.venueReports ?? INITIAL_VENUE_REPORTS;
+  const venueReports = isSupabaseCloudActive
+    ? state.venueReports ?? []
+    : state.venueReports ?? INITIAL_VENUE_REPORTS;
 
   const unreadNotificationsCount = useMemo(
     () => (isCloudGuest ? 0 : notifications.filter((n) => !n.read).length),
