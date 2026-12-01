@@ -11,6 +11,7 @@ import {
   Check,
   Plus,
   Loader2,
+  ThumbsUp,
 } from 'lucide-react';
 import type { PlayerProfile } from '../types';
 import { useSportly } from '../context/SportlyContext';
@@ -36,6 +37,7 @@ export const PlayerProfileModal: React.FC = () => {
     openAuthModal,
     hasInvitedPlayerToMatch,
     sendMatchInvite,
+    kudosCountByUserId,
     openMatchDetails,
     setActiveTab,
   } = useSportly();
@@ -167,9 +169,17 @@ export const PlayerProfileModal: React.FC = () => {
                   </span>
                 )}
               </div>
-              <span className="inline-block mt-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300">
-                {player.vibeTag}
-              </span>
+              <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+                <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300">
+                  {player.vibeTag}
+                </span>
+                {(kudosCountByUserId[player.id] || 0) > 0 && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400">
+                    <ThumbsUp className="w-3 h-3" />
+                    <span>{kudosCountByUserId[player.id]} Fair-Play</span>
+                  </span>
+                )}
+              </div>
             </div>
           </div>
 

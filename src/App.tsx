@@ -1,16 +1,27 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { SportlyProvider, useSportly } from './context/SportlyContext';
 import { Navbar } from './components/Navbar';
 import { ToastContainer } from './components/ToastContainer';
 import { FeedView } from './components/FeedView';
-import { MapView } from './components/MapView';
-import { PlayersView } from './components/PlayersView';
-import { CreateMatchView } from './components/CreateMatchView';
-import { ProfileView } from './components/ProfileView';
 import { MatchDetailsModal } from './components/MatchDetailsModal';
 import { PlayerProfileModal } from './components/PlayerProfileModal';
 import { AuthModal } from './components/AuthModal';
 import { InstallPwaBanner } from './components/InstallPwaBanner';
+
+const MapView = lazy(() =>
+  import('./components/MapView').then((m) => ({ default: m.MapView }))
+);
+const PlayersView = lazy(() =>
+  import('./components/PlayersView').then((m) => ({ default: m.PlayersView }))
+);
+const CreateMatchView = lazy(() =>
+  import('./components/CreateMatchView').then((m) => ({
+    default: m.CreateMatchView,
+  }))
+);
+const ProfileView = lazy(() =>
+  import('./components/ProfileView').then((m) => ({ default: m.ProfileView }))
+);
 
 const SportlyAppShell: React.FC = () => {
   const { activeTab, setActiveTab } = useSportly();
@@ -23,10 +34,18 @@ const SportlyAppShell: React.FC = () => {
 
       <main className="flex-1">
         {activeTab === 'feed' && <FeedView />}
-        {activeTab === 'map' && <MapView />}
-        {activeTab === 'players' && <PlayersView />}
-        {activeTab === 'create' && <CreateMatchView />}
-        {activeTab === 'profile' && <ProfileView />}
+        <Suspense
+          fallback={
+            <div className="max-w-6xl mx-auto px-4 sm:px-6 py-12 text-center text-xs font-medium text-zinc-400">
+              Se încarcă...
+            </div>
+          }
+        >
+          {activeTab === 'map' && <MapView />}
+          {activeTab === 'players' && <PlayersView />}
+          {activeTab === 'create' && <CreateMatchView />}
+          {activeTab === 'profile' && <ProfileView />}
+        </Suspense>
       </main>
 
       {/* Desktop Minimalist Footer */}

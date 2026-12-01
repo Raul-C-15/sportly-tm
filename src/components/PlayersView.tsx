@@ -6,6 +6,7 @@ import {
   Users,
   CalendarCheck2,
   ArrowUpRight,
+  ThumbsUp,
 } from 'lucide-react';
 import { useSportly } from '../context/SportlyContext';
 import type { SportCategory } from '../types';
@@ -25,7 +26,13 @@ function normalizeText(value: string): string {
 }
 
 export const PlayersView: React.FC = () => {
-  const { users, matches, currentUserId, openPlayerProfile } = useSportly();
+  const {
+    users,
+    matches,
+    currentUserId,
+    kudosCountByUserId,
+    openPlayerProfile,
+  } = useSportly();
 
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedSport, setSelectedSport] = useState<'Toate' | SportCategory>(
@@ -318,19 +325,27 @@ export const PlayersView: React.FC = () => {
 
                 {/* Footer Row */}
                 <div className="pt-3 mt-3.5 border-t border-zinc-100 dark:border-zinc-800/80 flex items-center justify-between gap-2 text-xs">
-                  {activeMatchesCount > 0 ? (
-                    <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                      {activeMatchesCount}{' '}
-                      {activeMatchesCount === 1
-                        ? 'meci activ'
-                        : 'meciuri active'}
-                    </span>
-                  ) : (
-                    <span className="text-zinc-400 dark:text-zinc-500">
-                      {totalPlayed}{' '}
-                      {totalPlayed === 1 ? 'meci jucat' : 'meciuri jucate'}
-                    </span>
-                  )}
+                  <div className="flex items-center gap-2 min-w-0">
+                    {activeMatchesCount > 0 ? (
+                      <span className="font-semibold text-emerald-600 dark:text-emerald-400 truncate">
+                        {activeMatchesCount}{' '}
+                        {activeMatchesCount === 1
+                          ? 'meci activ'
+                          : 'meciuri active'}
+                      </span>
+                    ) : (
+                      <span className="text-zinc-400 dark:text-zinc-500 truncate">
+                        {totalPlayed}{' '}
+                        {totalPlayed === 1 ? 'meci jucat' : 'meciuri jucate'}
+                      </span>
+                    )}
+                    {(kudosCountByUserId[player.id] || 0) > 0 && (
+                      <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-emerald-500/10 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 shrink-0">
+                        <ThumbsUp className="w-2.5 h-2.5" />
+                        <span>{kudosCountByUserId[player.id]}</span>
+                      </span>
+                    )}
+                  </div>
 
                   <span className="inline-flex items-center gap-1 font-semibold text-zinc-700 dark:text-zinc-300 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
                     <span>Vezi profil</span>

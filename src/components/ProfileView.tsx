@@ -21,6 +21,7 @@ import {
   Camera,
   Trash2,
   Loader2,
+  ThumbsUp,
 } from 'lucide-react';
 import { useSportly } from '../context/SportlyContext';
 import {
@@ -54,6 +55,7 @@ export const ProfileView: React.FC = () => {
   const {
     currentUser,
     currentUserId,
+    kudosCountByUserId,
     matches,
     venues,
     updateCurrentUserProfile,
@@ -305,9 +307,17 @@ export const ProfileView: React.FC = () => {
                   {isEditing ? ageInput || currentUser.age : currentUser.age} ani
                 </h1>
               </div>
-              <span className="inline-block mt-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 truncate">
-                {isEditing ? vibeTag || currentUser.vibeTag : currentUser.vibeTag}
-              </span>
+              <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 truncate">
+                  {isEditing ? vibeTag || currentUser.vibeTag : currentUser.vibeTag}
+                </span>
+                {(kudosCountByUserId[currentUserId] || 0) > 0 && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400">
+                    <ThumbsUp className="w-3 h-3" />
+                    <span>{kudosCountByUserId[currentUserId]} Fair-Play</span>
+                  </span>
+                )}
+              </div>
             </div>
           </div>
 
@@ -862,6 +872,11 @@ export const ProfileView: React.FC = () => {
                         {expired && (
                           <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-zinc-200/80 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400">
                             Încheiat
+                          </span>
+                        )}
+                        {match.finalScore && (
+                          <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400">
+                            Scor: {match.finalScore}
                           </span>
                         )}
                         <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">

@@ -11,6 +11,7 @@ export default defineConfig({
           'vendor-leaflet': ['leaflet'],
           'vendor-supabase': ['@supabase/supabase-js'],
           'vendor-icons': ['lucide-react'],
+          'venues-data': ['./src/data/mockData.ts'],
         },
       },
     },

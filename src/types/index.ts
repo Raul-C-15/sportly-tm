@@ -125,6 +125,12 @@ export interface EquipmentItem {
   createdAt: number;
 }
 
+export interface MatchKudosVote {
+  matchId: string;
+  voterId: string;
+  targetUserId: string;
+}
+
 export interface Match {
   id: string;
   sport: SportCategory;
@@ -147,6 +153,7 @@ export interface Match {
   paidPlayerIds?: string[];
   guestFriendsCount: number;
   hostNote: string;
+  finalScore?: string;
   equipment?: EquipmentItem[];
   messages?: MatchMessage[];
   createdAt: number;

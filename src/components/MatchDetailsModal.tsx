@@ -25,6 +25,8 @@ import {
   Backpack,
   CheckCircle2,
   RotateCcw,
+  Trophy,
+  ThumbsUp,
 } from 'lucide-react';
 import type { SkillLevel } from '../types';
 import { useSportly } from '../context/SportlyContext';
@@ -77,6 +79,9 @@ export const MatchDetailsModal: React.FC = () => {
     inspectedPlayerId,
     navigateToVenueOnMap,
     startReorganizeMatch,
+    hasVotedKudos,
+    toggleMatchKudos,
+    saveMatchFinalScore,
     addToast,
   } = useSportly();
 
@@ -106,6 +111,8 @@ export const MatchDetailsModal: React.FC = () => {
   const [editHostNote, setEditHostNote] = useState<string>('');
   const [editError, setEditError] = useState<string>('');
   const [newEqInput, setNewEqInput] = useState<string>('');
+  const [scoreInput, setScoreInput] = useState<string>('');
+  const [isEditingScore, setIsEditingScore] = useState<boolean>(false);
 
   useEffect(() => {
     if (!match) return;
@@ -116,6 +123,8 @@ export const MatchDetailsModal: React.FC = () => {
     setChatError('');
     setEditError('');
     setNewEqInput('');
+    setScoreInput(match.finalScore || '');
+    setIsEditingScore(false);
   }, [match?.id, initialModalSection]);
 
   useEffect(() => {
@@ -934,6 +943,89 @@ export const MatchDetailsModal: React.FC = () => {
               )}
 
               {/* Combined Location & Calendar Card */}
+              {(isPast || isInProgress || Boolean(match.finalScore)) && (
+                <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/[0.05] dark:bg-emerald-500/10 p-3.5 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-zinc-900 dark:text-zinc-100">
+                      <Trophy className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                      <span>Rezultat &amp; Fair-Play</span>
+                    </div>
+                    {match.finalScore &&
+                      !isEditingScore &&
+                      (isJoined || isHost) && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setScoreInput(match.finalScore || '');
+                            setIsEditingScore(true);
+                          }}
+                          className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"
+                        >
+                          Modifică scorul
+                        </button>
+                      )}
+                  </div>
+
+                  {match.finalScore && !isEditingScore ? (
+                    <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800">
+                      <span className="text-xs text-zinc-500 dark:text-zinc-400 font-medium">
+                        Scor / Rezultat final
+                      </span>
+                      <span className="text-sm font-extrabold text-zinc-900 dark:text-zinc-100">
+                        {match.finalScore}
+                      </span>
+                    </div>
+                  ) : (isJoined || isHost) ? (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        void saveMatchFinalScore(match.id, scoreInput).then(
+                          (ok) => {
+                            if (ok) setIsEditingScore(false);
+                          }
+                        );
+                      }}
+                      className="flex items-center gap-2"
+                    >
+                      <input
+                        type="text"
+                        maxLength={48}
+                        value={scoreInput}
+                        onChange={(e) => setScoreInput(e.target.value)}
+                        placeholder="Trece scorul final (ex: 6 - 4)..."
+                        className="flex-1 min-h-[36px] px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs sm:text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+                      />
+                      <button
+                        type="submit"
+                        className="min-h-[36px] px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shrink-0 transition-colors"
+                      >
+                        Salvează
+                      </button>
+                      {isEditingScore && (
+                        <button
+                          type="button"
+                          onClick={() => setIsEditingScore(false)}
+                          className="min-h-[36px] px-2.5 py-1.5 rounded-lg bg-zinc-200/70 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 text-xs font-semibold shrink-0"
+                        >
+                          Anulează
+                        </button>
+                      )}
+                    </form>
+                  ) : null}
+
+                  {(isJoined || isHost) && joinedProfiles.length > 1 && (
+                    <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                      Poți acorda mai jos un vot{' '}
+                      <strong className="font-semibold text-zinc-700 dark:text-zinc-300">
+                        Fair-Play
+                      </strong>{' '}
+                      colegilor de joc.
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {/* Combined Location & Calendar Card */}
               <div className="rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-800/40 p-4 space-y-3">
                 <div className="flex items-start gap-2.5">
                   <MapPin className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
@@ -1245,13 +1337,25 @@ export const MatchDetailsModal: React.FC = () => {
                     const matchingSportSkill = player.preferredSports.find(
                       (s) => s.sport === match.sport
                     );
+                    const canVoteFairPlay =
+                      (isPast || isInProgress) &&
+                      (isJoined || isHost) &&
+                      !isMe;
+                    const votedFairPlay = hasVotedKudos(match.id, player.id);
 
                     return (
-                      <button
+                      <div
                         key={player.id}
-                        type="button"
+                        role="button"
+                        tabIndex={0}
                         onClick={() => openPlayerProfile(player.id)}
-                        className="w-full min-h-[52px] p-2.5 rounded-xl border border-zinc-200/80 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 bg-white dark:bg-zinc-900 flex items-center justify-between gap-3 text-left transition-all group"
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            openPlayerProfile(player.id);
+                          }
+                        }}
+                        className="w-full min-h-[52px] p-2.5 rounded-xl border border-zinc-200/80 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 bg-white dark:bg-zinc-900 flex items-center justify-between gap-3 text-left transition-all group cursor-pointer"
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
                           <Avatar
@@ -1291,10 +1395,36 @@ export const MatchDetailsModal: React.FC = () => {
                           </div>
                         </div>
 
-                        <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 group-hover:translate-x-0.5 transition-transform shrink-0">
-                          Profil →
-                        </span>
-                      </button>
+                        <div className="flex items-center gap-2 shrink-0">
+                          {canVoteFairPlay && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                void toggleMatchKudos(match.id, player.id);
+                              }}
+                              title={
+                                votedFairPlay
+                                  ? 'Ai acordat vot Fair-Play (apasă pentru anulare)'
+                                  : `Acordă vot Fair-Play lui ${player.name}`
+                              }
+                              className={`min-h-[30px] px-2.5 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 border transition-all ${
+                                votedFairPlay
+                                  ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/35'
+                                  : 'bg-zinc-50 dark:bg-zinc-800 hover:bg-emerald-500/10 text-zinc-600 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700'
+                              }`}
+                            >
+                              <ThumbsUp className="w-3 h-3" />
+                              <span>
+                                {votedFairPlay ? 'Fair-Play ✓' : 'Fair-Play'}
+                              </span>
+                            </button>
+                          )}
+                          <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 group-hover:translate-x-0.5 transition-transform">
+                            Profil →
+                          </span>
+                        </div>
+                      </div>
                     );
                   })}
 

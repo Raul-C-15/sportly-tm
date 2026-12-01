@@ -31,6 +31,7 @@ import type {
   CrowdLevel,
   EquipmentItem,
   Match,
+  MatchKudosVote,
   MatchMessage,
   PlayerProfile,
   SportCategory,
@@ -454,6 +455,10 @@ interface SportlyContextValue {
   copyMatchInvite: (matchId: string) => Promise<void>;
   hasInvitedPlayerToMatch: (recipientId: string, matchId: string) => boolean;
   sendMatchInvite: (recipientId: string, matchId: string) => Promise<boolean>;
+  kudosCountByUserId: Record<string, number>;
+  hasVotedKudos: (matchId: string, targetUserId: string) => boolean;
+  toggleMatchKudos: (matchId: string, targetUserId: string) => Promise<void>;
+  saveMatchFinalScore: (matchId: string, finalScore: string) => Promise<boolean>;
   updateCurrentUserProfile: (updates: Partial<PlayerProfile>) => void;
   isUploadingAvatar: boolean;
   uploadCurrentUserAvatar: (file: File) => Promise<boolean>;
@@ -514,6 +519,7 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
   const [isPushBusy, setIsPushBusy] = useState<boolean>(false);
   const [isUploadingAvatar, setIsUploadingAvatar] = useState<boolean>(false);
   const [sentInviteKeys, setSentInviteKeys] = useState<string[]>([]);
+  const [matchKudos, setMatchKudos] = useState<MatchKudosVote[]>([]);
   const [inspectedPlayerId, setInspectedPlayerId] = useState<string | null>(
     getInitialPlayerIdFromUrl
   );
@@ -1011,6 +1017,7 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
         { data: partRows, error: partErr },
         { data: equipRows },
         { data: msgRows },
+        { data: kudosRows },
       ] = await Promise.all([
         supabase
           .from('profiles')
@@ -1038,6 +1045,9 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
           .from('match_messages')
           .select('*')
           .order('created_at', { ascending: true }),
+        supabase
+          .from('match_kudos')
+          .select('match_id, voter_id, target_user_id'),
       ]);
 
       // Discard stale snapshot if a local mutation began after this fetch started
@@ -1046,6 +1056,16 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
       }
       if (matchErr || partErr) {
         return;
+      }
+
+      if (Array.isArray(kudosRows)) {
+        setMatchKudos(
+          kudosRows.map((k) => ({
+            matchId: String(k.match_id),
+            voterId: String(k.voter_id),
+            targetUserId: String(k.target_user_id),
+          }))
+        );
       }
 
       setState((prev) => {
@@ -1210,6 +1230,7 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
               paidPlayerIds: paidByMatch[mid] || [],
               guestFriendsCount: Number(m.guest_friends_count) || 0,
               hostNote: String(m.host_note || ''),
+              finalScore: m.final_score ? String(m.final_score) : undefined,
               equipment: equipByMatch[mid] || [],
               messages: msgsByMatch[mid] || [],
               createdAt: Number(m.created_at) || Date.now(),
@@ -1404,6 +1425,11 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'match_equipment' },
+        scheduleRealtimePull
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'match_kudos' },
         scheduleRealtimePull
       )
       .subscribe();
@@ -3064,6 +3090,150 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
     [requireCloudAuthIfActive, activeUserId, supabase, addToast]
   );
 
+  const kudosCountByUserId = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const k of matchKudos) {
+      counts[k.targetUserId] = (counts[k.targetUserId] || 0) + 1;
+    }
+    return counts;
+  }, [matchKudos]);
+
+  const hasVotedKudos = useCallback(
+    (matchId: string, targetUserId: string): boolean => {
+      return matchKudos.some(
+        (k) =>
+          k.matchId === matchId &&
+          k.voterId === activeUserId &&
+          k.targetUserId === targetUserId
+      );
+    },
+    [matchKudos, activeUserId]
+  );
+
+  const toggleMatchKudos = useCallback(
+    async (matchId: string, targetUserId: string): Promise<void> => {
+      if (!requireCloudAuthIfActive('a acorda un vot Fair-Play')) return;
+      const voterId = activeUserId;
+      if (!targetUserId || targetUserId === voterId) return;
+
+      const alreadyVoted = matchKudos.some(
+        (k) =>
+          k.matchId === matchId &&
+          k.voterId === voterId &&
+          k.targetUserId === targetUserId
+      );
+
+      setMatchKudos((prev) =>
+        alreadyVoted
+          ? prev.filter(
+              (k) =>
+                !(
+                  k.matchId === matchId &&
+                  k.voterId === voterId &&
+                  k.targetUserId === targetUserId
+                )
+            )
+          : [...prev, { matchId, voterId, targetUserId }]
+      );
+
+      if (supabase) {
+        if (alreadyVoted) {
+          await supabase.from('match_kudos').delete().match({
+            match_id: matchId,
+            voter_id: voterId,
+            target_user_id: targetUserId,
+          });
+        } else {
+          const { error } = await supabase.from('match_kudos').upsert(
+            {
+              match_id: matchId,
+              voter_id: voterId,
+              target_user_id: targetUserId,
+            },
+            {
+              onConflict: 'match_id,voter_id,target_user_id',
+              ignoreDuplicates: true,
+            }
+          );
+          if (error) {
+            await pullSupabaseSnapshot();
+            addToast(
+              'Nu s-a putut salva votul Fair-Play',
+              error.message,
+              'warning'
+            );
+            return;
+          }
+        }
+        await pullSupabaseSnapshot();
+      }
+
+      if (!alreadyVoted) {
+        const targetName =
+          stateRef.current.users[targetUserId]?.name || 'Jucătorul';
+        addToast(
+          `Fair-Play acordat lui ${targetName.split(' ')[0]}! 👏`,
+          'Votul tău a fost adăugat pe profilul jucătorului.',
+          'success'
+        );
+      }
+    },
+    [
+      requireCloudAuthIfActive,
+      activeUserId,
+      matchKudos,
+      supabase,
+      pullSupabaseSnapshot,
+      addToast,
+    ]
+  );
+
+  const saveMatchFinalScore = useCallback(
+    async (matchId: string, finalScore: string): Promise<boolean> => {
+      if (!requireCloudAuthIfActive('a trece scorul final al meciului')) {
+        return false;
+      }
+
+      const cleanScore = finalScore.trim().slice(0, 48);
+
+      mutationEpochRef.current += 1;
+      setState((prev) => ({
+        ...prev,
+        matches: prev.matches.map((m) =>
+          m.id === matchId
+            ? { ...m, finalScore: cleanScore || undefined }
+            : m
+        ),
+      }));
+
+      if (supabase) {
+        const { error } = await supabase
+          .from('matches')
+          .update({ final_score: cleanScore || null })
+          .eq('id', matchId);
+
+        if (error) {
+          await pullSupabaseSnapshot();
+          addToast(
+            'Nu s-a putut salva scorul',
+            error.message,
+            'warning'
+          );
+          return false;
+        }
+        await pullSupabaseSnapshot();
+      }
+
+      addToast(
+        cleanScore ? `Scor salvat: ${cleanScore} 🏆` : 'Scorul a fost șters',
+        undefined,
+        'success'
+      );
+      return true;
+    },
+    [requireCloudAuthIfActive, supabase, pullSupabaseSnapshot, addToast]
+  );
+
   const buildMatchShareData = useCallback(
     (matchId: string) => {
       const match = state.matches.find((m) => m.id === matchId);
@@ -3803,6 +3973,10 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
       copyMatchInvite,
       hasInvitedPlayerToMatch,
       sendMatchInvite,
+      kudosCountByUserId,
+      hasVotedKudos,
+      toggleMatchKudos,
+      saveMatchFinalScore,
       updateCurrentUserProfile,
       isUploadingAvatar,
       uploadCurrentUserAvatar,
@@ -3892,6 +4066,10 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
       copyMatchInvite,
       hasInvitedPlayerToMatch,
       sendMatchInvite,
+      kudosCountByUserId,
+      hasVotedKudos,
+      toggleMatchKudos,
+      saveMatchFinalScore,
       updateCurrentUserProfile,
       isUploadingAvatar,
       uploadCurrentUserAvatar,

@@ -506,3 +506,64 @@ create extension if not exists pg_cron with schema pg_catalog;
 -- Apelează private.dispatch_upcoming_match_reminders() care inserează idempotent
 -- în public.notifications (kind = 'reminder') cu ~90 min înainte de startul meciului
 -- și declanșează automat notificarea live + Web Push prin Edge Function push-notify.
+
+-- ============================================================================
+-- 12. Scor Final Meci & Voturi Fair-Play (public.match_kudos)
+-- ============================================================================
+alter table public.matches
+  add column if not exists final_score text;
+
+create table if not exists public.match_kudos (
+  id uuid primary key default gen_random_uuid(),
+  match_id text not null references public.matches(id) on delete cascade,
+  voter_id text not null,
+  target_user_id text not null,
+  created_at bigint not null default (extract(epoch from now()) * 1000)::bigint,
+  unique (match_id, voter_id, target_user_id)
+);
+
+create index if not exists idx_match_kudos_target_user_id
+  on public.match_kudos (target_user_id);
+
+create index if not exists idx_match_kudos_match_id
+  on public.match_kudos (match_id);
+
+grant select on table public.match_kudos to anon, authenticated;
+grant insert, delete on table public.match_kudos to authenticated;
+alter table public.match_kudos enable row level security;
+
+create policy "Public read match_kudos"
+  on public.match_kudos for select
+  to anon, authenticated
+  using (
+    voter_id not like 'user-%'
+    and target_user_id not like 'user-%'
+  );
+
+create policy "Participants insert match_kudos"
+  on public.match_kudos for insert
+  to authenticated
+  with check (
+    (select auth.uid())::text = voter_id
+    and voter_id <> target_user_id
+    and target_user_id not like 'user-%'
+    and exists (
+      select 1
+      from public.matches m
+      where m.id = match_id
+        and (
+          m.host_id = (select auth.uid())::text
+          or exists (
+            select 1
+            from public.match_participants mp
+            where mp.match_id = match_id
+              and mp.user_id = (select auth.uid())::text
+          )
+        )
+    )
+  );
+
+create policy "Voters delete own match_kudos"
+  on public.match_kudos for delete
+  to authenticated
+  using ((select auth.uid())::text = voter_id);
