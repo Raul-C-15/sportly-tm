@@ -1,5 +1,4 @@
 import React from 'react';
-import { Flame } from 'lucide-react';
 import { SportlyProvider, useSportly } from './context/SportlyContext';
 import { Navbar } from './components/Navbar';
 import { ToastContainer } from './components/ToastContainer';
@@ -16,7 +15,7 @@ const SportlyAppShell: React.FC = () => {
   const { activeTab, setActiveTab } = useSportly();
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-slate-900 overflow-x-hidden">
+    <div className="min-h-screen flex flex-col bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 overflow-x-hidden transition-colors duration-150">
       <Navbar />
       <InstallPwaBanner />
       <ToastContainer />
@@ -28,51 +27,51 @@ const SportlyAppShell: React.FC = () => {
         {activeTab === 'profile' && <ProfileView />}
       </main>
 
-      {/* Desktop Subtle Footer */}
-      <footer className="hidden md:block border-t border-slate-200/80 bg-white py-6 px-6 mt-auto">
-        <div className="max-w-6xl mx-auto flex items-center justify-between gap-4 text-xs text-slate-500">
+      {/* Desktop Minimalist Footer */}
+      <footer className="hidden md:block border-t border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-950 py-5 px-6 mt-auto">
+        <div className="max-w-6xl mx-auto flex items-center justify-between gap-4 text-xs text-zinc-500 dark:text-zinc-400">
           <div className="flex items-center gap-2">
-            <span className="w-6 h-6 rounded-lg bg-[#064E3B] inline-flex items-center justify-center">
-              <Flame className="w-3.5 h-3.5 text-[#84CC16] fill-[#84CC16]" />
+            <span className="font-bold text-zinc-900 dark:text-zinc-100">
+              SportlyTM
             </span>
-            <span className="font-extrabold text-[#064E3B]">SportlyTM</span>
-            <span>— Meciuri &amp; Terenuri Timișoara</span>
+            <span>·</span>
+            <span>Meciuri &amp; Terenuri Timișoara</span>
           </div>
 
-          <div className="flex items-center gap-5 font-semibold">
+          <div className="flex items-center gap-5 font-medium">
             <button
               type="button"
               onClick={() => setActiveTab('feed')}
-              className="hover:text-[#064E3B] transition-colors"
+              className="hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors"
             >
-              Meciuri Deschise
+              Meciuri
             </button>
             <button
               type="button"
               onClick={() => setActiveTab('map')}
-              className="hover:text-[#064E3B] transition-colors"
+              className="hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors"
             >
-              Hartă Terenuri
+              Hartă
             </button>
             <button
               type="button"
               onClick={() => setActiveTab('create')}
-              className="hover:text-[#064E3B] transition-colors"
+              className="hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors"
             >
-              Creează Meci
+              Creează
             </button>
             <button
               type="button"
               onClick={() => setActiveTab('profile')}
-              className="hover:text-[#064E3B] transition-colors"
+              className="hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors"
             >
-              Profilul Meu
+              Profil
             </button>
           </div>
         </div>
       </footer>
 
-      {/* Global Layered Modals (z-50 to z-[60]) */}
+      {/* Global Layered Modals */}
       <MatchDetailsModal />
       <PlayerProfileModal />
       <AuthModal />

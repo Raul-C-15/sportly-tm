@@ -6,10 +6,16 @@
   html,
   body {
     overflow-x: hidden;
-    background-color: #f8fafc;
-    color: #0f172a;
     scroll-behavior: smooth;
     -webkit-tap-highlight-color: transparent;
+  }
+
+  html {
+    color-scheme: light;
+  }
+
+  html.dark {
+    color-scheme: dark;
   }
 }
 
@@ -34,7 +40,30 @@
   height: 100%;
   z-index: 1;
   font-family: 'Plus Jakarta Sans', Inter, -apple-system, BlinkMacSystemFont, sans-serif;
-  background-color: #ecfdf5;
+  background-color: #f4f4f5;
+}
+
+html.dark .sportly-leaflet-wrapper .leaflet-container {
+  background-color: #18181b;
+}
+
+html.dark .leaflet-control-zoom a {
+  background-color: #18181b !important;
+  color: #f4f4f5 !important;
+  border-color: #27272a !important;
+}
+
+html.dark .leaflet-control-zoom a:hover {
+  background-color: #27272a !important;
+}
+
+html.dark .leaflet-control-attribution {
+  background-color: rgba(24, 24, 27, 0.8) !important;
+  color: #a1a1aa !important;
+}
+
+html.dark .leaflet-control-attribution a {
+  color: #d4d4d8 !important;
 }
 
 /* Prevent Tailwind img/svg max-width resets from shifting tiles or markers */

@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Map as MapIcon,
   List,
-  Sparkles,
   MapPin,
   SunMedium,
   Car,
@@ -71,11 +70,11 @@ const CROWD_LEVEL_OPTIONS: CrowdLevel[] = [
 function getCrowdBadgeStyle(level: CrowdLevel): string {
   switch (level) {
     case 'Liber / Lejer':
-      return 'bg-[#ECFDF5] text-[#064E3B] border-emerald-300';
+      return 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20';
     case 'Moderat':
-      return 'bg-sky-50 text-sky-900 border-sky-200';
+      return 'bg-sky-500/10 text-sky-700 dark:text-sky-400 border-sky-500/20';
     case 'Aglomerat seara':
-      return 'bg-amber-50 text-amber-900 border-amber-300';
+      return 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20';
   }
 }
 
@@ -197,7 +196,6 @@ export const MapView: React.FC = () => {
     [venues, matchCountByVenueId]
   );
 
-  // When navigating from "Vezi terenul pe hartă" in MatchDetailsModal
   useEffect(() => {
     if (focusedVenueId) {
       setIsAddingVenueMode(false);
@@ -214,7 +212,6 @@ export const MapView: React.FC = () => {
     }
   }, [focusedVenueId, setFocusedVenueId]);
 
-  // Close mobile sheets on Escape key
   useEffect(() => {
     if (!mobileSheetOpen && !mobileAddSheetOpen && !isAddingVenueMode) return;
     const handleKey = (e: KeyboardEvent) => {
@@ -426,11 +423,11 @@ export const MapView: React.FC = () => {
     <form onSubmit={handleSaveNewVenue} noValidate className="space-y-4">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-100 text-amber-900 border border-amber-300 mb-1">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-400 mb-1">
             <Crosshair className="w-3 h-3" />
-            Pin nou pe harta Timișoarei
+            Pin nou pe hartă
           </span>
-          <h3 className="text-lg font-extrabold text-[#064E3B]">
+          <h3 className="text-base font-bold text-zinc-900 dark:text-zinc-100">
             Adaugă teren nou
           </h3>
         </div>
@@ -439,62 +436,59 @@ export const MapView: React.FC = () => {
             type="button"
             onClick={onClose}
             aria-label="Închide formularul"
-            className="min-h-[40px] min-w-[40px] rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-500 inline-flex items-center justify-center"
+            className="min-h-[36px] min-w-[36px] rounded-xl text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 inline-flex items-center justify-center"
           >
             <X className="w-4 h-4" />
           </button>
         )}
       </div>
 
-      {/* Coordinates Pill */}
       {draftPinCoords ? (
-        <div className="p-3 rounded-2xl bg-[#ECFDF5] border border-emerald-200 text-xs flex items-center justify-between gap-2">
-          <div className="font-bold text-[#064E3B] flex items-center gap-1.5">
-            <MapPin className="w-4 h-4 text-emerald-600 shrink-0" />
+        <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-xs flex items-center justify-between gap-2">
+          <div className="font-semibold text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5">
+            <MapPin className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
             <span>
-              GPS: {draftPinCoords.lat.toFixed(5)},{' '}
-              {draftPinCoords.lng.toFixed(5)}
+              {draftPinCoords.lat.toFixed(5)}, {draftPinCoords.lng.toFixed(5)}
             </span>
           </div>
-          <span className="text-[11px] font-semibold text-emerald-700">
-            Poți muta pin-ul
+          <span className="text-[11px] text-emerald-700 dark:text-emerald-400">
+            Trage pin-ul pt. ajustare
           </span>
         </div>
       ) : (
-        <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs font-bold text-amber-950">
-          Apasă direct pe harta din stânga (sau comută pe Satelit) exact pe
-          terenul pe care vrei să-l adaugi!
+        <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 text-xs font-medium text-amber-900 dark:text-amber-200">
+          Apasă direct pe hartă exact pe terenul pe care vrei să-l adaugi.
         </div>
       )}
 
       {addFormError && (
-        <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-bold text-rose-700 flex items-start gap-1.5">
+        <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/25 text-xs font-medium text-rose-600 dark:text-rose-400 flex items-start gap-1.5">
           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
           <span>{addFormError}</span>
         </div>
       )}
 
       <div>
-        <label className="block text-xs font-bold text-slate-700 mb-1">
+        <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">
           Numele terenului *
         </label>
         <input
           type="text"
           value={newVenueName}
           onChange={(e) => setNewVenueName(e.target.value)}
-          placeholder="Ex: Teren Sintetic Școala 24 / Masă Ping Pong Parc"
-          className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500"
+          placeholder="Ex: Teren Sintetic Școala 24"
+          className="w-full min-h-[42px] px-3.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-800/60 focus:bg-white dark:focus:bg-zinc-900 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
         />
       </div>
 
       <div>
-        <label className="block text-xs font-bold text-slate-700 mb-1">
+        <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">
           Cartier / Zonă
         </label>
         <select
           value={newVenueNeighborhood}
           onChange={(e) => setNewVenueNeighborhood(e.target.value)}
-          className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500"
+          className="w-full min-h-[42px] px-3.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-800/60 text-sm font-medium text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
         >
           {TIMISOARA_NEIGHBORHOODS.map((z) => (
             <option key={z} value={z}>
@@ -505,7 +499,7 @@ export const MapView: React.FC = () => {
       </div>
 
       <div>
-        <label className="block text-xs font-bold text-slate-700 mb-1.5">
+        <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1.5">
           Sporturi disponibile *
         </label>
         <div className="flex flex-wrap gap-1.5">
@@ -517,10 +511,10 @@ export const MapView: React.FC = () => {
                 key={sp}
                 type="button"
                 onClick={() => toggleNewVenueSport(sp)}
-                className={`min-h-[36px] px-2.5 py-1 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 border transition-all ${
+                className={`min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 border transition-all ${
                   active
-                    ? 'bg-[#064E3B] text-white border-[#064E3B]'
-                    : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                    ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 border-zinc-900 dark:border-zinc-100'
+                    : 'bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-800'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
@@ -532,38 +526,38 @@ export const MapView: React.FC = () => {
       </div>
 
       <div>
-        <label className="block text-xs font-bold text-slate-700 mb-1.5">
+        <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1.5">
           Tip acces *
         </label>
         <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
             onClick={() => setNewVenueIsFree(true)}
-            className={`min-h-[42px] px-3 py-2 rounded-xl text-xs font-extrabold border transition-all ${
+            className={`min-h-[40px] px-3 py-2 rounded-xl text-xs font-semibold border transition-all ${
               newVenueIsFree
-                ? 'bg-[#84CC16]/35 border-[#84CC16] text-[#064E3B]'
-                : 'bg-white border-slate-200 text-slate-600'
+                ? 'bg-emerald-500/15 border-emerald-500 text-emerald-800 dark:text-emerald-300'
+                : 'bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400'
             }`}
           >
-            Gratis (Acces liber)
+            Gratis
           </button>
           <button
             type="button"
             onClick={() => setNewVenueIsFree(false)}
-            className={`min-h-[42px] px-3 py-2 rounded-xl text-xs font-extrabold border transition-all ${
+            className={`min-h-[40px] px-3 py-2 rounded-xl text-xs font-semibold border transition-all ${
               !newVenueIsFree
-                ? 'bg-[#064E3B] border-[#064E3B] text-white'
-                : 'bg-white border-slate-200 text-slate-600'
+                ? 'bg-zinc-900 dark:bg-zinc-100 border-zinc-900 dark:border-zinc-100 text-white dark:text-zinc-900'
+                : 'bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400'
             }`}
           >
-            Cu plată (De închiriat)
+            Cu plată
           </button>
         </div>
       </div>
 
       {!newVenueIsFree && (
         <div>
-          <label className="block text-xs font-bold text-slate-700 mb-1">
+          <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">
             Tarif estimativ (RON / oră)
           </label>
           <input
@@ -573,19 +567,19 @@ export const MapView: React.FC = () => {
             step={10}
             value={newVenueRateInput}
             onChange={(e) => setNewVenueRateInput(e.target.value)}
-            className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-sm font-extrabold focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            className="w-full min-h-[42px] px-3.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-800/60 text-sm font-semibold text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
           />
         </div>
       )}
 
       <div>
-        <label className="block text-xs font-bold text-slate-700 mb-1">
+        <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">
           Suprafață
         </label>
         <select
           value={newVenueSurface}
           onChange={(e) => setNewVenueSurface(e.target.value)}
-          className="w-full min-h-[42px] px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+          className="w-full min-h-[40px] px-3.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-800/60 text-xs font-medium text-zinc-800 dark:text-zinc-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
         >
           {SURFACE_PRESETS.map((surf) => (
             <option key={surf} value={surf}>
@@ -595,7 +589,7 @@ export const MapView: React.FC = () => {
         </select>
       </div>
 
-      <div className="flex items-center gap-2 pt-2 border-t border-slate-100">
+      <div className="flex items-center gap-2 pt-2 border-t border-zinc-100 dark:border-zinc-800">
         <button
           type="button"
           onClick={() => {
@@ -603,15 +597,15 @@ export const MapView: React.FC = () => {
             setDraftPinCoords(null);
             setMobileAddSheetOpen(false);
           }}
-          className="min-h-[44px] px-4 py-2 rounded-xl border border-slate-200 text-slate-600 text-xs font-bold hover:bg-slate-50"
+          className="min-h-[42px] px-4 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 text-xs font-semibold hover:bg-zinc-50 dark:hover:bg-zinc-800"
         >
           Anulează
         </button>
         <button
           type="submit"
-          className="flex-1 min-h-[44px] px-4 py-2.5 rounded-xl bg-[#10B981] hover:bg-emerald-600 text-white text-xs sm:text-sm font-extrabold inline-flex items-center justify-center gap-1.5 shadow-sm transition-all"
+          className="flex-1 min-h-[42px] px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-all"
         >
-          <Check className="w-4 h-4 stroke-[2.75]" />
+          <Check className="w-4 h-4" />
           <span>Salvează terenul</span>
         </button>
       </div>
@@ -635,7 +629,9 @@ export const MapView: React.FC = () => {
     const aggregatedTags = Array.from(tagFrequencyMap.entries()).sort(
       (a, b) => b[1] - a[1]
     );
-    const recentNotes = vReports.filter((r) => r.note.trim().length > 0).slice(0, 2);
+    const recentNotes = vReports
+      .filter((r) => r.note.trim().length > 0)
+      .slice(0, 2);
     const isReportingHere = reportingVenueId === venue.id;
     const distMeters = userLocation ? distanceByVenueId[venue.id] : undefined;
     const googleMapsUrl = `https://www.google.com/maps/search/?api=1&query=${venue.lat},${venue.lng}`;
@@ -645,22 +641,23 @@ export const MapView: React.FC = () => {
         <div className="space-y-4">
           {/* Header + Badges */}
           <div className="flex items-start justify-between gap-3">
-            <div className="space-y-2">
+            <div className="space-y-1.5 min-w-0">
               <div className="flex flex-wrap items-center gap-1.5">
-                {venue.isFree ? (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-extrabold uppercase bg-[#84CC16]/30 text-[#064E3B] border border-[#84CC16]/70">
-                    <Sparkles className="w-3.5 h-3.5 text-lime-700" />
-                    Teren Gratis
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center px-2.5 py-1 rounded-xl text-xs font-extrabold uppercase bg-[#064E3B] text-white">
-                    De Închiriat • {venue.hourlyRate} RON/oră
-                  </span>
-                )}
+                <span
+                  className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
+                    venue.isFree
+                      ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
+                      : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200'
+                  }`}
+                >
+                  {venue.isFree
+                    ? 'Gratis'
+                    : `${venue.hourlyRate} RON / oră`}
+                </span>
 
                 {typeof distMeters === 'number' && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-extrabold bg-sky-50 text-sky-900 border border-sky-200">
-                    <Navigation className="w-3 h-3 text-sky-600" />
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-sky-500/10 text-sky-700 dark:text-sky-400">
+                    <Navigation className="w-3 h-3" />
                     {formatDistanceMeters(distMeters)}
                   </span>
                 )}
@@ -668,26 +665,25 @@ export const MapView: React.FC = () => {
                 {(venue.sportLabels || venue.sports).map((label) => (
                   <span
                     key={label}
-                    className="px-2.5 py-1 rounded-xl text-xs font-semibold bg-[#ECFDF5] text-[#064E3B] border border-emerald-200"
+                    className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300"
                   >
                     {label}
                   </span>
                 ))}
               </div>
 
-              <h3 className="text-xl font-extrabold text-[#064E3B] leading-snug">
+              <h3 className="text-lg font-bold text-zinc-900 dark:text-zinc-100 leading-snug">
                 {venue.name}
               </h3>
 
-              <div className="flex items-start gap-1.5 text-xs sm:text-sm text-slate-600">
-                <MapPin className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                <div>
-                  <span className="font-bold text-slate-800">
+              <div className="flex items-start gap-1.5 text-xs text-zinc-500 dark:text-zinc-400">
+                <MapPin className="w-3.5 h-3.5 text-zinc-400 shrink-0 mt-0.5" />
+                <span>
+                  <strong className="font-semibold text-zinc-700 dark:text-zinc-300">
                     {venue.neighborhood}
-                  </span>
-                  <span className="mx-1.5 text-slate-300">•</span>
-                  <span>{venue.address}</span>
-                </div>
+                  </strong>{' '}
+                  · {venue.address}
+                </span>
               </div>
             </div>
 
@@ -696,62 +692,62 @@ export const MapView: React.FC = () => {
                 type="button"
                 onClick={showCloseBtn}
                 aria-label="Închide detaliile terenului"
-                className="min-h-[44px] min-w-[44px] rounded-2xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-500 hover:text-slate-800 inline-flex items-center justify-center shrink-0"
+                className="min-h-[36px] min-w-[36px] rounded-xl text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 inline-flex items-center justify-center shrink-0"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             )}
           </div>
 
-          <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+          <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed">
             {venue.description}
           </p>
 
           {/* Practical Details Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <div className="p-3 rounded-xl bg-[#F8FAFC] border border-slate-200/80 flex items-start gap-2.5">
-              <Layers className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-              <div>
-                <span className="block text-[11px] font-bold uppercase tracking-wide text-slate-400">
+          <div className="grid grid-cols-2 gap-2">
+            <div className="p-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-800/50 border border-zinc-200/70 dark:border-zinc-800 flex items-start gap-2">
+              <Layers className="w-3.5 h-3.5 text-zinc-400 shrink-0 mt-0.5" />
+              <div className="min-w-0">
+                <span className="block text-[10px] font-semibold uppercase tracking-wide text-zinc-400">
                   Suprafață
                 </span>
-                <span className="text-xs font-bold text-slate-800">
+                <span className="text-xs font-medium text-zinc-800 dark:text-zinc-200">
                   {venue.surface}
                 </span>
               </div>
             </div>
 
-            <div className="p-3 rounded-xl bg-[#F8FAFC] border border-slate-200/80 flex items-start gap-2.5">
-              <SunMedium className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
-              <div>
-                <span className="block text-[11px] font-bold uppercase tracking-wide text-slate-400">
-                  Nocturnă / Iluminat
+            <div className="p-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-800/50 border border-zinc-200/70 dark:border-zinc-800 flex items-start gap-2">
+              <SunMedium className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" />
+              <div className="min-w-0">
+                <span className="block text-[10px] font-semibold uppercase tracking-wide text-zinc-400">
+                  Iluminat
                 </span>
-                <span className="text-xs font-bold text-slate-800">
+                <span className="text-xs font-medium text-zinc-800 dark:text-zinc-200">
                   {venue.lightingNote}
                 </span>
               </div>
             </div>
 
-            <div className="p-3 rounded-xl bg-[#F8FAFC] border border-slate-200/80 flex items-start gap-2.5">
-              <Car className="w-4 h-4 text-teal-600 shrink-0 mt-0.5" />
-              <div>
-                <span className="block text-[11px] font-bold uppercase tracking-wide text-slate-400">
+            <div className="p-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-800/50 border border-zinc-200/70 dark:border-zinc-800 flex items-start gap-2">
+              <Car className="w-3.5 h-3.5 text-zinc-400 shrink-0 mt-0.5" />
+              <div className="min-w-0">
+                <span className="block text-[10px] font-semibold uppercase tracking-wide text-zinc-400">
                   Parcare
                 </span>
-                <span className="text-xs font-bold text-slate-800">
+                <span className="text-xs font-medium text-zinc-800 dark:text-zinc-200">
                   {venue.parkingNote}
                 </span>
               </div>
             </div>
 
-            <div className="p-3 rounded-xl bg-[#F8FAFC] border border-slate-200/80 flex items-start gap-2.5">
-              <Shirt className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
-              <div>
-                <span className="block text-[11px] font-bold uppercase tracking-wide text-slate-400">
-                  Vestiare &amp; Dușuri
+            <div className="p-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-800/50 border border-zinc-200/70 dark:border-zinc-800 flex items-start gap-2">
+              <Shirt className="w-3.5 h-3.5 text-zinc-400 shrink-0 mt-0.5" />
+              <div className="min-w-0">
+                <span className="block text-[10px] font-semibold uppercase tracking-wide text-zinc-400">
+                  Vestiare
                 </span>
-                <span className="text-xs font-bold text-slate-800">
+                <span className="text-xs font-medium text-zinc-800 dark:text-zinc-200">
                   {venue.lockerNote}
                 </span>
               </div>
@@ -759,17 +755,16 @@ export const MapView: React.FC = () => {
           </div>
 
           {/* Community Confirmed Venue Status Card */}
-          <div className="rounded-2xl bg-[#ECFDF5]/55 border border-emerald-200/90 p-3.5 space-y-2.5">
+          <div className="rounded-xl bg-zinc-50 dark:bg-zinc-800/40 border border-zinc-200/80 dark:border-zinc-800 p-3 space-y-2.5">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <div className="flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
-                <span className="text-xs font-extrabold text-[#064E3B] uppercase tracking-wide">
-                  Status teren comunitate
+                <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <span className="text-xs font-semibold text-zinc-800 dark:text-zinc-200">
+                  Status comunitate
                 </span>
                 {vReports.length > 0 && (
-                  <span className="px-2 py-0.5 rounded-full bg-white border border-emerald-200 text-[10px] font-extrabold text-emerald-800">
-                    {vReports.length}{' '}
-                    {vReports.length === 1 ? 'verificare' : 'verificări'}
+                  <span className="px-1.5 py-0.5 rounded-md bg-zinc-200/70 dark:bg-zinc-700 text-[10px] font-semibold text-zinc-700 dark:text-zinc-300">
+                    {vReports.length}
                   </span>
                 )}
               </div>
@@ -777,21 +772,21 @@ export const MapView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => handleOpenReportForm(venue.id)}
-                className={`min-h-[36px] px-3 py-1 rounded-xl text-xs font-extrabold inline-flex items-center gap-1 transition-all border ${
+                className={`min-h-[30px] px-2.5 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 transition-all border ${
                   isReportingHere
-                    ? 'bg-white text-slate-700 border-slate-300'
-                    : 'bg-[#064E3B] hover:bg-emerald-900 text-white border-[#064E3B]'
+                    ? 'bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700'
+                    : 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 border-zinc-900 dark:border-zinc-100'
                 }`}
               >
                 {isReportingHere ? (
                   <>
-                    <X className="w-3.5 h-3.5" />
+                    <X className="w-3 h-3" />
                     <span>Închide</span>
                   </>
                 ) : (
                   <>
-                    <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
-                    <span>Confirmă status</span>
+                    <Plus className="w-3 h-3" />
+                    <span>Confirmă</span>
                   </>
                 )}
               </button>
@@ -801,15 +796,15 @@ export const MapView: React.FC = () => {
               <div className="space-y-2">
                 <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
                   <span
-                    className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg font-extrabold border ${getCrowdBadgeStyle(
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-semibold border ${getCrowdBadgeStyle(
                       latestReport.crowdLevel
                     )}`}
                   >
                     <Users className="w-3 h-3" />
                     <span>{latestReport.crowdLevel}</span>
                   </span>
-                  <span className="text-slate-500 font-semibold">
-                    Verificat {formatRelativeMessageTime(latestReport.createdAt)}
+                  <span className="text-zinc-500 dark:text-zinc-400">
+                    · {formatRelativeMessageTime(latestReport.createdAt)}
                   </span>
                 </div>
 
@@ -818,12 +813,12 @@ export const MapView: React.FC = () => {
                     {aggregatedTags.slice(0, 6).map(([tag, count]) => (
                       <span
                         key={tag}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-white border border-emerald-200/90 text-[11px] font-bold text-[#064E3B]"
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-[11px] font-medium text-zinc-700 dark:text-zinc-300"
                       >
-                        <Check className="w-3 h-3 text-emerald-600 stroke-[2.75]" />
+                        <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
                         <span>{tag}</span>
                         {count > 1 && (
-                          <span className="text-[10px] text-emerald-700 font-extrabold">
+                          <span className="text-[10px] text-zinc-400">
                             ({count}×)
                           </span>
                         )}
@@ -833,17 +828,15 @@ export const MapView: React.FC = () => {
                 )}
 
                 {recentNotes.length > 0 && (
-                  <div className="space-y-1.5 pt-1">
+                  <div className="space-y-1.5 pt-0.5">
                     {recentNotes.map((rep) => (
                       <div
                         key={rep.id}
-                        className="p-2.5 rounded-xl bg-white/90 border border-emerald-100 text-xs text-slate-700"
+                        className="p-2.5 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200/70 dark:border-zinc-800 text-xs text-zinc-700 dark:text-zinc-300"
                       >
-                        <p className="font-medium leading-snug">
-                          „{rep.note}”
-                        </p>
-                        <p className="text-[10px] font-bold text-slate-400 mt-1">
-                          {rep.authorName} •{' '}
+                        <p className="leading-snug">„{rep.note}”</p>
+                        <p className="text-[10px] text-zinc-400 mt-1">
+                          {rep.authorName} ·{' '}
                           {formatRelativeMessageTime(rep.createdAt)}
                         </p>
                       </div>
@@ -853,10 +846,12 @@ export const MapView: React.FC = () => {
               </div>
             ) : (
               !isReportingHere && (
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  Nicio verificare recentă de la jucători. Ai fost pe acest
-                  teren? Apasă <strong>Confirmă status</strong> ca să anunți
-                  starea porților, nocturna sau aglomerația!
+                <p className="text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed">
+                  Nicio verificare recentă. Ai fost aici? Apasă{' '}
+                  <strong className="text-zinc-700 dark:text-zinc-200">
+                    Confirmă
+                  </strong>{' '}
+                  pentru a ajuta comunitatea.
                 </p>
               )
             )}
@@ -864,11 +859,11 @@ export const MapView: React.FC = () => {
             {isReportingHere && (
               <form
                 onSubmit={(e) => handleVenueReportSubmit(e, venue.id)}
-                className="p-3 rounded-xl bg-white border border-emerald-200 space-y-3 mt-1"
+                className="p-3 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 space-y-3 mt-1"
               >
                 <div>
-                  <span className="block text-[11px] font-extrabold text-slate-700 uppercase tracking-wide mb-1.5">
-                    Nivel aglomerație acum / seara
+                  <span className="block text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 mb-1.5">
+                    Nivel aglomerație
                   </span>
                   <div className="grid grid-cols-3 gap-1.5">
                     {CROWD_LEVEL_OPTIONS.map((lvl) => {
@@ -878,10 +873,10 @@ export const MapView: React.FC = () => {
                           key={lvl}
                           type="button"
                           onClick={() => setReportCrowd(lvl)}
-                          className={`min-h-[38px] px-2 py-1 rounded-xl text-[11px] font-extrabold border transition-all ${
+                          className={`min-h-[34px] px-2 py-1 rounded-lg text-[11px] font-semibold border transition-all ${
                             active
-                              ? 'bg-[#064E3B] text-white border-[#064E3B]'
-                              : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                              ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 border-zinc-900 dark:border-zinc-100'
+                              : 'bg-zinc-50 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700'
                           }`}
                         >
                           {lvl}
@@ -892,8 +887,8 @@ export const MapView: React.FC = () => {
                 </div>
 
                 <div>
-                  <span className="block text-[11px] font-extrabold text-slate-700 uppercase tracking-wide mb-1.5">
-                    Ce ai verificat pe teren?
+                  <span className="block text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 mb-1.5">
+                    Ce ai verificat?
                   </span>
                   <div className="flex flex-wrap gap-1.5">
                     {VENUE_COMMUNITY_STATUS_TAGS.map((tag) => {
@@ -903,15 +898,13 @@ export const MapView: React.FC = () => {
                           key={tag}
                           type="button"
                           onClick={() => toggleReportTag(tag)}
-                          className={`min-h-[34px] px-2.5 py-1 rounded-xl text-[11px] font-bold inline-flex items-center gap-1 border transition-all ${
+                          className={`min-h-[30px] px-2.5 py-1 rounded-lg text-[11px] font-medium inline-flex items-center gap-1 border transition-all ${
                             selected
-                              ? 'bg-[#ECFDF5] text-[#064E3B] border-emerald-400 ring-1 ring-emerald-300'
-                              : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                              ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/40'
+                              : 'bg-zinc-50 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700'
                           }`}
                         >
-                          {selected && (
-                            <Check className="w-3 h-3 text-emerald-600 stroke-[2.75]" />
-                          )}
+                          {selected && <Check className="w-3 h-3" />}
                           <span>{tag}</span>
                         </button>
                       );
@@ -920,33 +913,30 @@ export const MapView: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-extrabold text-slate-700 uppercase tracking-wide mb-1">
-                    Observație scurtă (opțional)
-                  </label>
                   <input
                     type="text"
                     maxLength={160}
                     value={reportNote}
                     onChange={(e) => setReportNote(e.target.value)}
-                    placeholder="Ex: Plasă nouă la coș, luminile se sting la 22:30..."
-                    className="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    placeholder="Observație scurtă (opțional)..."
+                    className="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-xs text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
                   />
                 </div>
 
-                <div className="flex items-center justify-end gap-2 pt-1">
+                <div className="flex items-center justify-end gap-2">
                   <button
                     type="button"
                     onClick={() => setReportingVenueId(null)}
-                    className="min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100"
+                    className="min-h-[34px] px-3 py-1 rounded-lg text-xs font-medium text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"
                   >
                     Anulează
                   </button>
                   <button
                     type="submit"
-                    className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-[#10B981] hover:bg-emerald-600 text-white text-xs font-extrabold inline-flex items-center gap-1.5 shadow-sm transition-colors"
+                    className="min-h-[34px] px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
                   >
-                    <Send className="w-3.5 h-3.5" />
-                    <span>Publică statusul</span>
+                    <Send className="w-3 h-3" />
+                    <span>Publică</span>
                   </button>
                 </div>
               </form>
@@ -955,9 +945,9 @@ export const MapView: React.FC = () => {
 
           {/* Active Matches at This Venue */}
           {venueMatches.length > 0 && (
-            <div className="rounded-2xl bg-amber-50/80 border border-amber-200 p-3.5">
-              <p className="text-xs font-extrabold text-amber-950 uppercase tracking-wider flex items-center gap-1.5 mb-2">
-                <CalendarCheck2 className="w-4 h-4 text-amber-600" />
+            <div className="rounded-xl bg-amber-500/10 border border-amber-500/25 p-3">
+              <p className="text-xs font-semibold text-amber-800 dark:text-amber-300 flex items-center gap-1.5 mb-2">
+                <CalendarCheck2 className="w-3.5 h-3.5" />
                 <span>Meciuri deschise aici ({venueMatches.length})</span>
               </p>
               <div className="space-y-1.5">
@@ -971,22 +961,22 @@ export const MapView: React.FC = () => {
                         setMobileSheetOpen(false);
                         openMatchDetails(m.id);
                       }}
-                      className="w-full p-2.5 rounded-xl bg-white hover:bg-amber-50 border border-amber-200/90 flex items-center justify-between gap-2 text-left transition-colors"
+                      className="w-full p-2.5 rounded-lg bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800 border border-zinc-200/80 dark:border-zinc-800 flex items-center justify-between gap-2 text-left transition-colors"
                     >
                       <div className="min-w-0">
-                        <p className="text-xs font-bold text-slate-900 truncate">
+                        <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 truncate">
                           {m.title}
                         </p>
-                        <p className="text-[11px] text-slate-500">
+                        <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
                           {formatMatchDateTime(
                             m.dateISO,
                             m.time,
                             m.displayDayHint
                           )}{' '}
-                          • {count}/{m.totalSpots} jucători
+                          · {count}/{m.totalSpots} jucători
                         </p>
                       </div>
-                      <span className="text-xs font-extrabold text-emerald-700 shrink-0">
+                      <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 shrink-0">
                         Vezi →
                       </span>
                     </button>
@@ -998,7 +988,7 @@ export const MapView: React.FC = () => {
         </div>
 
         {/* Action Buttons */}
-        <div className="space-y-2 pt-4 mt-4 border-t border-slate-200">
+        <div className="space-y-2 pt-4 mt-4 border-t border-zinc-100 dark:border-zinc-800">
           {inListView && (
             <button
               type="button"
@@ -1006,23 +996,23 @@ export const MapView: React.FC = () => {
                 setViewMode('map');
                 handlePinOrCardSelect(venue.id, false, true);
               }}
-              className="w-full min-h-[44px] px-4 py-2 rounded-xl bg-[#ECFDF5] hover:bg-emerald-100 text-[#064E3B] border border-emerald-300 font-extrabold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 transition-colors"
+              className="w-full min-h-[40px] px-4 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200/70 dark:hover:bg-zinc-700 text-zinc-800 dark:text-zinc-200 font-semibold text-xs inline-flex items-center justify-center gap-1.5 transition-colors"
             >
-              <MapPin className="w-4 h-4 text-emerald-600" />
-              <span>Focalizează pe hartă (Zoom pe teren)</span>
+              <MapPin className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+              <span>Arată pe hartă</span>
             </button>
           )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <button
               type="button"
               onClick={() => {
                 setMobileSheetOpen(false);
                 startCreateMatchAtVenue(venue.id);
               }}
-              className="min-h-[46px] px-4 py-2.5 rounded-xl bg-[#10B981] hover:bg-emerald-600 text-white font-extrabold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 shadow-sm transition-all"
+              className="min-h-[42px] px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 transition-all"
             >
-              <Plus className="w-4 h-4 stroke-[2.75]" />
+              <Plus className="w-4 h-4" />
               <span>Creează meci aici</span>
             </button>
 
@@ -1030,10 +1020,10 @@ export const MapView: React.FC = () => {
               href={googleMapsUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="min-h-[46px] px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-[#064E3B] border border-slate-300 font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 transition-colors"
+              className="min-h-[42px] px-4 py-2 rounded-xl bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200 border border-zinc-200 dark:border-zinc-800 font-semibold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 transition-colors"
             >
-              <ExternalLink className="w-4 h-4 text-emerald-600" />
-              <span>Indicații Google Maps</span>
+              <ExternalLink className="w-3.5 h-3.5 text-zinc-400" />
+              <span>Google Maps</span>
             </a>
           </div>
         </div>
@@ -1043,55 +1033,36 @@ export const MapView: React.FC = () => {
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-5 pb-28 md:pb-12">
-      {/* Page Title + Live Counter + Actions */}
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3.5 mb-4">
-        <div>
-          <div className="flex flex-wrap items-center gap-2 mb-1">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#ECFDF5] border border-emerald-200 text-xs font-extrabold text-[#064E3B]">
-              <MapPin className="w-3.5 h-3.5 text-emerald-600" />
-              <span>
-                {hasActiveFilters
-                  ? `${filteredVenues.length} din ${venues.length} locații sportive în Timișoara`
-                  : `${venues.length} locații sportive verificate în Timișoara`}
-              </span>
-            </span>
-
-            {isFetchingVenues && (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 border border-amber-200 text-xs font-bold text-amber-900">
-                <RefreshCw className="w-3.5 h-3.5 animate-spin text-amber-600" />
-                <span>Se sincronizează terenurile din Timișoara...</span>
-              </span>
-            )}
-          </div>
-
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#064E3B] tracking-tight">
-            Harta Terenurilor – Timișoara
+      {/* Compact Minimalist Top Row */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+        <div className="flex items-baseline gap-2.5">
+          <h1 className="text-xl sm:text-2xl font-bold text-zinc-900 dark:text-zinc-100 tracking-tight">
+            Harta terenurilor
           </h1>
-          <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
-            Toate terenurile de fotbal sintetic, baschet, padel, tenis, mese de
-            ping pong, piste de alergare, trasee de bicicletă și calisthenics
-            poziționate exact pe teren.
-          </p>
+          <span className="text-xs sm:text-sm font-medium text-zinc-500 dark:text-zinc-400">
+            {hasActiveFilters
+              ? `${filteredVenues.length} din ${venues.length}`
+              : `${venues.length} locații`}
+          </span>
         </div>
 
-        {/* Action Toolbar: Lângă mine, + Adaugă teren nou, Reîncarcă, Hartă/Listă */}
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             disabled={isLocatingUser}
             onClick={handleToggleNearMe}
-            className={`min-h-[44px] px-3.5 py-2 rounded-2xl text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5 border shadow-sm transition-all ${
+            className={`min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 border transition-all ${
               userLocation
-                ? 'bg-sky-50 text-sky-900 border-sky-300 ring-1 ring-sky-200'
-                : 'bg-white hover:bg-sky-50/70 text-[#064E3B] border-slate-200'
+                ? 'bg-sky-500/10 text-sky-700 dark:text-sky-400 border-sky-500/30'
+                : 'bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-800'
             }`}
           >
-            <LocateFixed className="w-4 h-4 text-sky-600" />
+            <LocateFixed className="w-3.5 h-3.5 text-sky-500" />
             <span>
               {isLocatingUser
-                ? 'Se localizează...'
+                ? 'Localizare...'
                 : userLocation
-                ? `Lângă mine (${userLocation.label}) ✕`
+                ? `${userLocation.label} ✕`
                 : 'Lângă mine'}
             </span>
           </button>
@@ -1099,21 +1070,21 @@ export const MapView: React.FC = () => {
           <button
             type="button"
             onClick={handleStartAddVenueMode}
-            className={`min-h-[44px] px-4 py-2 rounded-2xl text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5 transition-all shadow-sm ${
+            className={`min-h-[38px] px-3.5 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition-all ${
               isAddingVenueMode
-                ? 'bg-amber-500 hover:bg-amber-600 text-white ring-2 ring-amber-300'
-                : 'bg-[#10B981] hover:bg-emerald-600 text-white'
+                ? 'bg-amber-500 hover:bg-amber-600 text-white'
+                : 'bg-emerald-600 hover:bg-emerald-500 text-white'
             }`}
           >
             {isAddingVenueMode ? (
               <>
-                <X className="w-4 h-4 stroke-[2.75]" />
-                <span>Ieși din adăugare</span>
+                <X className="w-3.5 h-3.5" />
+                <span>Renunță</span>
               </>
             ) : (
               <>
-                <Plus className="w-4 h-4 stroke-[2.75]" />
-                <span>+ Adaugă teren nou</span>
+                <Plus className="w-3.5 h-3.5" />
+                <span>Teren nou</span>
               </>
             )}
           </button>
@@ -1122,27 +1093,26 @@ export const MapView: React.FC = () => {
             type="button"
             disabled={isFetchingVenues}
             onClick={() => void refreshVenuesFromMap()}
-            className="min-h-[44px] px-3.5 py-2 rounded-2xl bg-white hover:bg-[#ECFDF5] disabled:opacity-60 text-[#064E3B] border border-slate-200 text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 shadow-sm transition-colors"
+            title="Sincronizează terenurile din hartă"
+            aria-label="Sincronizează terenurile din hartă"
+            className="min-h-[38px] min-w-[38px] px-2.5 rounded-xl bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800 disabled:opacity-50 text-zinc-600 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-800 inline-flex items-center justify-center transition-colors"
           >
             <RefreshCw
-              className={`w-4 h-4 text-emerald-600 ${
-                isFetchingVenues ? 'animate-spin' : ''
-              }`}
+              className={`w-3.5 h-3.5 ${isFetchingVenues ? 'animate-spin' : ''}`}
             />
-            <span>Reîncarcă din hartă</span>
           </button>
 
-          <div className="inline-flex items-center bg-white p-1 rounded-2xl border border-slate-200 shadow-sm">
+          <div className="inline-flex items-center bg-zinc-100 dark:bg-zinc-900 p-1 rounded-xl border border-zinc-200/70 dark:border-zinc-800">
             <button
               type="button"
               onClick={() => setViewMode('map')}
-              className={`min-h-[36px] px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 transition-all ${
+              className={`min-h-[30px] px-3 py-1 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-all ${
                 viewMode === 'map'
-                  ? 'bg-[#064E3B] text-white shadow-sm'
-                  : 'text-slate-600 hover:text-[#064E3B]'
+                  ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 shadow-sm'
+                  : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
               }`}
             >
-              <MapIcon className="w-4 h-4" />
+              <MapIcon className="w-3.5 h-3.5" />
               <span>Hartă</span>
             </button>
             <button
@@ -1152,145 +1122,52 @@ export const MapView: React.FC = () => {
                 setDraftPinCoords(null);
                 setViewMode('list');
               }}
-              className={`min-h-[36px] px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 transition-all ${
+              className={`min-h-[30px] px-3 py-1 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-all ${
                 viewMode === 'list'
-                  ? 'bg-[#064E3B] text-white shadow-sm'
-                  : 'text-slate-600 hover:text-[#064E3B]'
+                  ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 shadow-sm'
+                  : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
               }`}
             >
-              <List className="w-4 h-4" />
-              <span>Listă ({filteredVenues.length})</span>
+              <List className="w-3.5 h-3.5" />
+              <span>Listă</span>
             </button>
           </div>
         </div>
       </div>
 
-      {/* Add-Court Mode Interactive Banner */}
+      {/* Add-Court Mode Interactive Callout */}
       {isAddingVenueMode && (
-        <div className="mb-4 p-3.5 sm:px-5 rounded-2xl bg-amber-50 border border-amber-300 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-          <div className="flex items-start sm:items-center gap-2.5 text-xs sm:text-sm font-bold text-amber-950">
-            <Crosshair className="w-5 h-5 text-amber-600 shrink-0 mt-0.5 sm:mt-0" />
+        <div className="mb-4 p-3 sm:px-4 rounded-xl bg-amber-500/10 border border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-xs font-medium text-amber-900 dark:text-amber-200">
+            <Crosshair className="w-4 h-4 text-amber-500 shrink-0" />
             <span>
               {draftPinCoords
-                ? 'Pin plasat! Completează numele și sportul terenului pentru a-l salva permanent (sau apasă în alt loc pe hartă pentru a repoziționa).'
-                : 'Mod adăugare teren activ: Comută pe „Satelit” în colțul hărții dacă vrei să vezi terenul de sus și apasă exact pe el pentru a plasa pin-ul!'}
+                ? 'Pin plasat. Completează detaliile pentru a salva terenul.'
+                : 'Apasă pe hartă (sau comută pe Satelit) exact pe locul terenului.'}
             </span>
           </div>
           {draftPinCoords && (
             <button
               type="button"
               onClick={() => setMobileAddSheetOpen(true)}
-              className="lg:hidden self-start min-h-[40px] px-3.5 py-1.5 rounded-xl bg-[#064E3B] text-white text-xs font-extrabold"
+              className="lg:hidden self-start min-h-[34px] px-3 py-1 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-xs font-semibold"
             >
-              Completează detaliile →
+              Completează →
             </button>
           )}
         </div>
       )}
 
-      {/* Venue Filter & Instant Search Bar */}
-      <div className="bg-white rounded-2xl border border-slate-200/85 p-3.5 sm:p-4 mb-5 shadow-sm space-y-3">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setCostFilter('all')}
-              className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${
-                costFilter === 'all'
-                  ? 'bg-[#064E3B] text-white shadow-sm'
-                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200/70'
-              }`}
-            >
-              Toate ({venues.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setCostFilter('free')}
-              className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 transition-all border ${
-                costFilter === 'free'
-                  ? 'bg-[#84CC16]/30 text-[#064E3B] border-[#84CC16] ring-1 ring-[#84CC16]'
-                  : 'bg-white text-slate-700 border-slate-200 hover:bg-lime-50'
-              }`}
-            >
-              <span className="w-2.5 h-2.5 rounded-full bg-[#84CC16] border border-[#064E3B]" />
-              <span>
-                Gratis ({venues.filter((v) => v.isFree).length})
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setCostFilter('paid')}
-              className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 transition-all border ${
-                costFilter === 'paid'
-                  ? 'bg-[#ECFDF5] text-[#064E3B] border-emerald-400 ring-1 ring-emerald-300'
-                  : 'bg-white text-slate-700 border-slate-200 hover:bg-emerald-50/60'
-              }`}
-            >
-              <span className="w-2.5 h-2.5 rounded-full bg-[#059669]" />
-              <span>
-                De Închiriat ({venues.filter((v) => !v.isFree).length})
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setOnlyActiveMatches((v) => !v)}
-              className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 transition-all border ${
-                onlyActiveMatches
-                  ? 'bg-amber-100 text-amber-950 border-amber-400 ring-1 ring-amber-300'
-                  : 'bg-white text-slate-700 border-slate-200 hover:bg-amber-50/70'
-              }`}
-            >
-              <Flame className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
-              <span>Cu meciuri active ({venuesWithActiveMatchesCount})</span>
-            </button>
-          </div>
-
-          {/* Search Court or Neighborhood */}
-          <div className="flex items-center gap-2 flex-1 md:max-w-xs">
-            <div className="relative flex-1">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Caută bază, parc sau cartier..."
-                aria-label="Caută teren sau cartier în Timișoara"
-                className="w-full min-h-[42px] pl-9 pr-8 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-xs sm:text-sm font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery('')}
-                  aria-label="Șterge căutarea"
-                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-slate-700"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
-
-            {hasActiveFilters && (
-              <button
-                type="button"
-                onClick={resetFilters}
-                className="min-h-[42px] px-3 py-1.5 rounded-xl text-xs font-bold text-emerald-700 hover:bg-[#ECFDF5] inline-flex items-center gap-1.5 shrink-0 transition-colors"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>Resetează filtrele</span>
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* Sport Type Scrollable Pills (All 8 Sports) */}
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pt-2 border-t border-slate-100">
+      {/* Clean Filter Strip */}
+      <div className="space-y-2.5 mb-4">
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
           <button
             type="button"
             onClick={() => setSportFilter('Toate')}
-            className={`min-h-[40px] px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 transition-colors ${
+            className={`min-h-[36px] px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 transition-all border ${
               sportFilter === 'Toate'
-                ? 'bg-[#ECFDF5] text-[#064E3B] border border-emerald-300'
-                : 'bg-slate-50 text-slate-600 hover:bg-slate-100'
+                ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 border-zinc-900 dark:border-zinc-100'
+                : 'bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700'
             }`}
           >
             Toate sporturile
@@ -1303,55 +1180,129 @@ export const MapView: React.FC = () => {
                 key={sport}
                 type="button"
                 onClick={() => setSportFilter(sport)}
-                className={`min-h-[40px] px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 transition-colors border ${
+                className={`min-h-[36px] px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 transition-all border ${
                   active
-                    ? 'bg-[#ECFDF5] text-[#064E3B] border-emerald-400'
-                    : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                    ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 border-zinc-900 dark:border-zinc-100'
+                    : 'bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700'
                 }`}
               >
-                <Icon className="w-3.5 h-3.5 text-emerald-600" />
+                <Icon
+                  className={`w-3.5 h-3.5 ${
+                    active ? 'text-current' : SPORT_CONFIG[sport].iconColor
+                  }`}
+                />
                 <span>{sport}</span>
               </button>
             );
           })}
         </div>
+
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex items-center bg-zinc-100 dark:bg-zinc-900 p-1 rounded-xl border border-zinc-200/70 dark:border-zinc-800">
+              {[
+                { id: 'all', label: 'Toate' },
+                { id: 'free', label: 'Gratis' },
+                { id: 'paid', label: 'Cu plată' },
+              ].map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setCostFilter(item.id as VenueCostFilter)}
+                  className={`min-h-[30px] px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
+                    costFilter === item.id
+                      ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 shadow-sm'
+                      : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setOnlyActiveMatches((v) => !v)}
+              className={`min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition-all border ${
+                onlyActiveMatches
+                  ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/40'
+                  : 'bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:border-zinc-300'
+              }`}
+            >
+              <Flame className="w-3.5 h-3.5 text-amber-500" />
+              <span>Meciuri active ({venuesWithActiveMatchesCount})</span>
+            </button>
+          </div>
+
+          <div className="flex items-center gap-2 flex-1 sm:max-w-xs">
+            <div className="relative flex-1">
+              <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Caută teren sau cartier..."
+                aria-label="Caută teren sau cartier în Timișoara"
+                className="w-full min-h-[38px] pl-8 pr-8 py-1.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs sm:text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  aria-label="Șterge căutarea"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-lg text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="min-h-[38px] px-2.5 py-1.5 rounded-xl text-xs font-semibold text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 inline-flex items-center gap-1 shrink-0 transition-colors"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Reset</span>
+              </button>
+            )}
+          </div>
+        </div>
       </div>
 
-      {/* Empty State if 0 Venues Match Filters (unless adding a new venue) */}
+      {/* Empty State */}
       {filteredVenues.length === 0 && !isAddingVenueMode ? (
-        <div className="bg-white rounded-3xl border border-dashed border-emerald-300 p-10 text-center max-w-lg mx-auto my-6 shadow-sm">
-          <div className="w-14 h-14 rounded-2xl bg-[#ECFDF5] border border-emerald-200 text-emerald-600 flex items-center justify-center mx-auto mb-3">
-            <MapPin className="w-7 h-7" />
+        <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 p-10 text-center max-w-md mx-auto my-6">
+          <div className="w-12 h-12 rounded-2xl bg-zinc-100 dark:bg-zinc-800 text-zinc-500 flex items-center justify-center mx-auto mb-3">
+            <MapPin className="w-6 h-6" />
           </div>
-          <h3 className="text-lg font-extrabold text-[#064E3B] mb-2">
-            Niciun teren găsit pentru aceste filtre
+          <h3 className="text-base font-bold text-zinc-900 dark:text-zinc-100 mb-1">
+            Niciun teren găsit
           </h3>
-          <p className="text-sm text-slate-600 mb-5">
-            Nu am găsit terenuri în Timișoara care să corespundă exact
-            combinației alese. Resetează filtrele sau adaugă chiar tu terenul pe
-            hartă!
+          <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 mb-5">
+            Resetează filtrele sau adaugă terenul direct pe hartă.
           </p>
-          <div className="flex flex-wrap items-center justify-center gap-2.5">
+          <div className="flex flex-wrap items-center justify-center gap-2">
             <button
               type="button"
               onClick={resetFilters}
-              className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#10B981] hover:bg-emerald-600 text-white font-bold text-sm inline-flex items-center gap-2 shadow-sm transition-colors"
+              className="min-h-[40px] px-4 py-2 rounded-xl bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-semibold text-xs inline-flex items-center gap-1.5"
             >
-              <RotateCcw className="w-4 h-4" />
+              <RotateCcw className="w-3.5 h-3.5" />
               <span>Resetează filtrele</span>
             </button>
             <button
               type="button"
               onClick={handleStartAddVenueMode}
-              className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#ECFDF5] hover:bg-emerald-100 text-[#064E3B] border border-emerald-200 font-bold text-sm inline-flex items-center gap-1.5 transition-colors"
+              className="min-h-[40px] px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs inline-flex items-center gap-1.5"
             >
-              <Plus className="w-4 h-4" />
-              <span>Adaugă teren nou</span>
+              <Plus className="w-3.5 h-3.5" />
+              <span>Adaugă teren</span>
             </button>
           </div>
         </div>
       ) : viewMode === 'map' ? (
-        /* MAP VIEW + Desktop Side Panel */
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           <div className="lg:col-span-7 xl:col-span-8 space-y-3">
             <TimisoaraMap
@@ -1369,7 +1320,7 @@ export const MapView: React.FC = () => {
 
             {/* Quick Strip under Map on Mobile/Tablet */}
             {!isAddingVenueMode && (
-              <div className="lg:hidden flex items-center gap-2.5 overflow-x-auto no-scrollbar py-1">
+              <div className="lg:hidden flex items-center gap-2 overflow-x-auto no-scrollbar py-1">
                 {filteredVenues.slice(0, 35).map((venue) => {
                   const isSelected = venue.id === selectedVenueId;
                   const dist = userLocation
@@ -1383,30 +1334,30 @@ export const MapView: React.FC = () => {
                       onClick={() =>
                         handlePinOrCardSelect(venue.id, true, true)
                       }
-                      className={`min-h-[54px] px-3.5 py-2 rounded-2xl border text-left shrink-0 transition-all max-w-[250px] ${
+                      className={`min-h-[52px] px-3.5 py-2 rounded-xl border text-left shrink-0 transition-all max-w-[240px] ${
                         isSelected
-                          ? 'bg-[#ECFDF5] border-emerald-400 shadow-sm'
-                          : 'bg-white border-slate-200'
+                          ? 'bg-white dark:bg-zinc-900 border-emerald-500 ring-1 ring-emerald-500/30'
+                          : 'bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-1.5">
-                        <p className="text-xs font-extrabold text-[#064E3B] truncate">
+                        <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 truncate">
                           {venue.name}
                         </p>
                         {mCount > 0 && (
-                          <span className="px-1.5 py-0.2 rounded-full bg-amber-100 text-amber-900 text-[10px] font-black shrink-0">
-                            {mCount} meci
+                          <span className="px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-400 text-[10px] font-bold shrink-0">
+                            {mCount}
                           </span>
                         )}
                       </div>
-                      <p className="text-[11px] text-slate-500 truncate">
+                      <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
                         {typeof dist === 'number'
-                          ? `${formatDistanceMeters(dist)} • `
+                          ? `${formatDistanceMeters(dist)} · `
                           : ''}
                         {venue.isFree
                           ? 'Gratis'
                           : `${venue.hourlyRate} RON/oră`}{' '}
-                        • {venue.neighborhood}
+                        · {venue.neighborhood}
                       </p>
                     </button>
                   );
@@ -1415,8 +1366,8 @@ export const MapView: React.FC = () => {
             )}
           </div>
 
-          {/* Desktop Right Panel: Add New Court Form OR Selected Venue Details */}
-          <aside className="hidden lg:block lg:col-span-5 xl:col-span-4 bg-white rounded-3xl border border-slate-200 p-5 shadow-sport sticky top-20 max-h-[calc(100dvh-6rem)] overflow-y-auto">
+          {/* Desktop Right Panel */}
+          <aside className="hidden lg:block lg:col-span-5 xl:col-span-4 bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200/85 dark:border-zinc-800 p-5 shadow-sport sticky top-20 max-h-[calc(100dvh-6rem)] overflow-y-auto">
             {isAddingVenueMode
               ? renderAddVenueForm()
               : selectedVenue && renderVenueDetailsContent(selectedVenue)}
@@ -1424,11 +1375,11 @@ export const MapView: React.FC = () => {
         </div>
       ) : (
         /* DIRECTORY LIST VIEW */
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {filteredVenues.map((venue) => (
             <div
               key={venue.id}
-              className="bg-white rounded-3xl border border-slate-200/90 hover:border-emerald-300 p-5 sm:p-6 shadow-sport transition-all"
+              className="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200/85 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 p-5 shadow-sport transition-all"
             >
               {renderVenueDetailsContent(venue, undefined, true)}
             </div>
@@ -1436,13 +1387,13 @@ export const MapView: React.FC = () => {
         </div>
       )}
 
-      {/* Mobile Bottom Sheet for Selected Venue Details (z-50 strictly above z-10 map) */}
+      {/* Mobile Bottom Sheet for Selected Venue Details */}
       {mobileSheetOpen &&
         !isAddingVenueMode &&
         selectedVenue &&
         viewMode === 'map' && (
           <div
-            className="lg:hidden fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 backdrop-blur-sm"
+            className="lg:hidden fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-sm"
             onClick={() => setMobileSheetOpen(false)}
             role="dialog"
             aria-modal="true"
@@ -1450,9 +1401,9 @@ export const MapView: React.FC = () => {
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-h-[86dvh] bg-white rounded-t-3xl p-5 overflow-y-auto shadow-2xl border-t border-slate-200"
+              className="w-full max-h-[86dvh] bg-white dark:bg-zinc-900 rounded-t-3xl p-5 overflow-y-auto shadow-2xl border-t border-zinc-200 dark:border-zinc-800"
             >
-              <div className="w-12 h-1.5 rounded-full bg-slate-200 mx-auto mb-4" />
+              <div className="w-10 h-1 rounded-full bg-zinc-300 dark:bg-zinc-700 mx-auto mb-4" />
               {renderVenueDetailsContent(selectedVenue, () =>
                 setMobileSheetOpen(false)
               )}
@@ -1460,10 +1411,10 @@ export const MapView: React.FC = () => {
           </div>
         )}
 
-      {/* Mobile Bottom Sheet for Saving Newly Dropped Pin (z-50) */}
+      {/* Mobile Bottom Sheet for Saving Newly Dropped Pin */}
       {mobileAddSheetOpen && isAddingVenueMode && viewMode === 'map' && (
         <div
-          className="lg:hidden fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 backdrop-blur-sm"
+          className="lg:hidden fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-sm"
           onClick={() => setMobileAddSheetOpen(false)}
           role="dialog"
           aria-modal="true"
@@ -1471,9 +1422,9 @@ export const MapView: React.FC = () => {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-h-[88dvh] bg-white rounded-t-3xl p-5 overflow-y-auto shadow-2xl border-t border-slate-200"
+            className="w-full max-h-[88dvh] bg-white dark:bg-zinc-900 rounded-t-3xl p-5 overflow-y-auto shadow-2xl border-t border-zinc-200 dark:border-zinc-800"
           >
-            <div className="w-12 h-1.5 rounded-full bg-slate-200 mx-auto mb-3" />
+            <div className="w-10 h-1 rounded-full bg-zinc-300 dark:bg-zinc-700 mx-auto mb-3" />
             {renderAddVenueForm(() => setMobileAddSheetOpen(false))}
           </div>
         </div>

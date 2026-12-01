@@ -106,8 +106,22 @@ interface RealtimeBroadcastPayload {
 const TIMISOARA_CITY_CENTER = { lat: 45.7537, lng: 21.2257 };
 const TAB_USER_SESSION_KEY = 'sportlytm_tab_user_id_v1';
 const WELCOME_DISMISSED_SESSION_KEY = 'sportlytm_welcome_dismissed_v1';
+const THEME_STORAGE_KEY = 'sportlytm_theme_v1';
 const NOTIFICATIONS_STORAGE_PREFIX = 'sportlytm_notifs_v1_';
 const REALTIME_CHANNEL_NAME = 'sportlytm_realtime_v1';
+
+function getInitialTheme(): 'light' | 'dark' {
+  try {
+    const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
+    if (saved === 'dark' || saved === 'light') return saved;
+    if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
+      return 'dark';
+    }
+  } catch {
+    // ignore
+  }
+  return 'light';
+}
 
 const GUEST_VISITOR_PROFILE: PlayerProfile = {
   id: '__guest__',
@@ -259,6 +273,8 @@ function syncMatchUrlParam(matchId: string | null): void {
 }
 
 interface SportlyContextValue {
+  theme: 'light' | 'dark';
+  toggleTheme: () => void;
   currentUser: PlayerProfile;
   currentUserId: string;
   users: Record<string, PlayerProfile>;
@@ -352,6 +368,7 @@ const SportlyContext = createContext<SportlyContextValue | undefined>(undefined)
 export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
+  const [theme, setTheme] = useState<'light' | 'dark'>(getInitialTheme);
   const [state, setState] = useState<SportlyPersistedState>(loadPersistedState);
   const [supabaseConnVersion, setSupabaseConnVersion] = useState<number>(0);
   const [cloudAuthUserId, setCloudAuthUserId] = useState<string | null>(null);
@@ -405,6 +422,24 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
     if (activeUserId === '__guest__') return;
     setNotifications(loadNotificationsForUser(activeUserId));
   }, [activeUserId]);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (theme === 'dark') {
+      root.classList.add('dark');
+    } else {
+      root.classList.remove('dark');
+    }
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, theme);
+    } catch {
+      // ignore
+    }
+  }, [theme]);
+
+  const toggleTheme = useCallback(() => {
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  }, []);
 
   // Persist shared state to localStorage (preserving per-tab session user)
   useEffect(() => {
@@ -2756,6 +2791,8 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const value = useMemo<SportlyContextValue>(
     () => ({
+      theme,
+      toggleTheme,
       currentUser,
       currentUserId: activeUserId,
       users: state.users,
@@ -2824,6 +2861,8 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
       dismissToast,
     }),
     [
+      theme,
+      toggleTheme,
       currentUser,
       activeUserId,
       state.users,

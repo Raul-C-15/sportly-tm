@@ -4,11 +4,9 @@ import {
   UserPlus,
   LogIn,
   Check,
-  Sparkles,
   AlertCircle,
   Users,
   LogOut,
-  Flame,
   Eye,
   EyeOff,
   MapPin,
@@ -153,7 +151,7 @@ export const AuthModal: React.FC = () => {
   if (isSupabaseCloudActive && isCloudAuthenticated) {
     return (
       <div
-        className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-slate-950/60 backdrop-blur-sm p-0 sm:p-4"
+        className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-sm p-0 sm:p-4"
         onClick={closeAuthModal}
         role="dialog"
         aria-modal="true"
@@ -161,56 +159,54 @@ export const AuthModal: React.FC = () => {
       >
         <div
           onClick={(e) => e.stopPropagation()}
-          className="w-full sm:max-w-md bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden"
+          className="w-full sm:max-w-md bg-white dark:bg-zinc-900 rounded-t-3xl sm:rounded-2xl shadow-2xl border border-zinc-200 dark:border-zinc-800 overflow-hidden"
         >
-          <div className="px-6 pt-6 pb-5 bg-gradient-to-br from-[#064E3B] via-emerald-800 to-[#10B981] text-white">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-3.5 min-w-0">
-                <Avatar
-                  name={currentUser.name}
-                  color={currentUser.avatarColor}
-                  size="lg"
-                  className="ring-3 ring-white/90 shadow-md shrink-0"
-                />
-                <div className="min-w-0">
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-white/15 border border-white/25 text-lime-200 mb-1">
-                    <span className="w-2 h-2 rounded-full bg-[#84CC16]" />
-                    <span>Cont activ SportlyTM</span>
-                  </span>
-                  <h2
-                    id="auth-account-title"
-                    className="text-lg font-extrabold truncate"
-                  >
-                    {currentUser.name}
-                  </h2>
-                  <p className="text-xs text-emerald-100 truncate">
-                    {currentUser.email || `${currentUser.neighborhood}, Timișoara`}
-                  </p>
-                </div>
+          <div className="px-5 pt-5 pb-4 border-b border-zinc-100 dark:border-zinc-800 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3.5 min-w-0">
+              <Avatar
+                name={currentUser.name}
+                color={currentUser.avatarColor}
+                size="lg"
+                className="shrink-0"
+              />
+              <div className="min-w-0">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                  <span>Cont activ</span>
+                </span>
+                <h2
+                  id="auth-account-title"
+                  className="text-base font-bold text-zinc-900 dark:text-zinc-100 truncate"
+                >
+                  {currentUser.name}
+                </h2>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400 truncate">
+                  {currentUser.email || `${currentUser.neighborhood}, Timișoara`}
+                </p>
               </div>
-
-              <button
-                type="button"
-                onClick={closeAuthModal}
-                aria-label="Închide fereastra"
-                className="min-h-[40px] min-w-[40px] rounded-2xl bg-white/15 hover:bg-white/25 text-white inline-flex items-center justify-center transition-colors shrink-0"
-              >
-                <X className="w-5 h-5" />
-              </button>
             </div>
+
+            <button
+              type="button"
+              onClick={closeAuthModal}
+              aria-label="Închide fereastra"
+              className="min-h-[36px] min-w-[36px] rounded-xl text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 inline-flex items-center justify-center transition-colors shrink-0"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
 
-          <div className="p-6 space-y-3">
+          <div className="p-5 space-y-2.5">
             <button
               type="button"
               onClick={() => {
                 closeAuthModal();
                 setActiveTab('create');
               }}
-              className="w-full min-h-[46px] px-4 py-2.5 rounded-2xl bg-[#10B981] hover:bg-emerald-600 text-white text-sm font-extrabold inline-flex items-center justify-center gap-2 shadow-sm transition-colors"
+              className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors"
             >
-              <Plus className="w-4 h-4 stroke-[2.75]" />
-              <span>Creează un Meci Nou</span>
+              <Plus className="w-4 h-4" />
+              <span>Creează un meci nou</span>
             </button>
 
             <button
@@ -219,23 +215,23 @@ export const AuthModal: React.FC = () => {
                 closeAuthModal();
                 setActiveTab('profile');
               }}
-              className="w-full min-h-[44px] px-4 py-2.5 rounded-2xl bg-[#ECFDF5] hover:bg-emerald-100 text-[#064E3B] border border-emerald-200 text-sm font-extrabold inline-flex items-center justify-center gap-2 transition-colors"
+              className="w-full min-h-[42px] px-4 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200/70 dark:hover:bg-zinc-700 text-zinc-800 dark:text-zinc-200 text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors"
             >
-              <User className="w-4 h-4 text-emerald-700" />
-              <span>Vezi &amp; Editează Profilul Meu</span>
+              <User className="w-4 h-4" />
+              <span>Profilul meu</span>
             </button>
 
-            <div className="pt-3 border-t border-slate-100">
+            <div className="pt-2.5 border-t border-zinc-100 dark:border-zinc-800">
               <button
                 type="button"
                 onClick={async () => {
                   await signOutCloudSession();
                   closeAuthModal();
                 }}
-                className="w-full min-h-[44px] px-4 py-2 rounded-2xl bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors"
+                className="w-full min-h-[40px] px-4 py-2 rounded-xl hover:bg-rose-500/10 text-rose-600 dark:text-rose-400 text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors"
               >
                 <LogOut className="w-4 h-4" />
-                <span>Deconectează-te din cont</span>
+                <span>Deconectează-te</span>
               </button>
             </div>
           </div>
@@ -246,7 +242,7 @@ export const AuthModal: React.FC = () => {
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-slate-950/60 backdrop-blur-sm p-0 sm:p-4"
+      className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-sm p-0 sm:p-4"
       onClick={closeAuthModal}
       role="dialog"
       aria-modal="true"
@@ -254,54 +250,56 @@ export const AuthModal: React.FC = () => {
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full sm:max-w-lg max-h-[94dvh] bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden"
+        className="w-full sm:max-w-md max-h-[94dvh] bg-white dark:bg-zinc-900 rounded-t-3xl sm:rounded-2xl shadow-2xl border border-zinc-200 dark:border-zinc-800 flex flex-col overflow-hidden"
       >
-        {/* Welcome Sporty Hero Header */}
-        <div className="px-5 sm:px-6 pt-5 pb-4 bg-gradient-to-br from-[#064E3B] via-emerald-800 to-[#10B981] text-white">
+        {/* Clean Minimalist Header */}
+        <div className="px-5 sm:px-6 pt-5 pb-4 border-b border-zinc-100 dark:border-zinc-800">
           <div className="flex items-start justify-between gap-3">
-            <div>
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-white/15 border border-white/25 text-lime-200 mb-2">
-                <Flame className="w-3.5 h-3.5 text-[#84CC16] fill-[#84CC16]" />
-                <span>Comunitatea sportivă din Timișoara</span>
+            <div className="flex items-center gap-3">
+              <img
+                src="/icons/icon-192.png"
+                alt="SportlyTM"
+                className="w-9 h-9 rounded-xl shrink-0"
+              />
+              <div>
+                <h2
+                  id="auth-modal-title"
+                  className="text-base sm:text-lg font-bold text-zinc-900 dark:text-zinc-100 leading-tight"
+                >
+                  Bun venit pe SportlyTM
+                </h2>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                  Meciuri și terenuri sportive în Timișoara
+                </p>
               </div>
-              <h2
-                id="auth-modal-title"
-                className="text-xl sm:text-2xl font-extrabold leading-tight"
-              >
-                Bun venit pe SportlyTM!
-              </h2>
-              <p className="text-xs sm:text-sm text-emerald-100 mt-1 leading-snug">
-                Fă-ți cont rapid ca să creezi meciuri, să ocupi locuri pe teren
-                și să vorbești în chat cu jucătorii din Timișoara.
-              </p>
             </div>
 
             <button
               type="button"
               onClick={closeAuthModal}
-              aria-label="Închide fereastra de bun venit"
-              className="min-h-[40px] min-w-[40px] rounded-2xl bg-white/15 hover:bg-white/25 text-white inline-flex items-center justify-center transition-colors shrink-0"
+              aria-label="Închide fereastra"
+              className="min-h-[36px] min-w-[36px] rounded-xl text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 inline-flex items-center justify-center transition-colors shrink-0"
             >
-              <X className="w-5 h-5" />
+              <X className="w-4 h-4" />
             </button>
           </div>
 
-          {/* Clean 2-Tab Switcher: Creează cont nou (First!) & Am deja cont */}
-          <div className="grid grid-cols-2 gap-1.5 bg-black/20 p-1 rounded-2xl mt-4">
+          {/* Segmented 2-Tab Switcher */}
+          <div className="grid grid-cols-2 gap-1 bg-zinc-100 dark:bg-zinc-800 p-1 rounded-xl mt-4">
             <button
               type="button"
               onClick={() => {
                 setRegError('');
                 setTab('register');
               }}
-              className={`min-h-[40px] rounded-xl text-xs sm:text-sm font-extrabold inline-flex items-center justify-center gap-1.5 transition-all ${
+              className={`min-h-[36px] rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-all ${
                 tab === 'register'
-                  ? 'bg-white text-[#064E3B] shadow-sm'
-                  : 'text-emerald-100 hover:text-white'
+                  ? 'bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 shadow-sm'
+                  : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
               }`}
             >
-              <UserPlus className="w-4 h-4" />
-              <span>Creează cont nou</span>
+              <UserPlus className="w-3.5 h-3.5" />
+              <span>Creează cont</span>
             </button>
             <button
               type="button"
@@ -309,13 +307,13 @@ export const AuthModal: React.FC = () => {
                 setLoginError('');
                 setTab('login');
               }}
-              className={`min-h-[40px] rounded-xl text-xs sm:text-sm font-extrabold inline-flex items-center justify-center gap-1.5 transition-all ${
+              className={`min-h-[36px] rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-all ${
                 tab === 'login'
-                  ? 'bg-white text-[#064E3B] shadow-sm'
-                  : 'text-emerald-100 hover:text-white'
+                  ? 'bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 shadow-sm'
+                  : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
               }`}
             >
-              <LogIn className="w-4 h-4" />
+              <LogIn className="w-3.5 h-3.5" />
               <span>Am deja cont</span>
             </button>
           </div>
@@ -330,37 +328,61 @@ export const AuthModal: React.FC = () => {
               className="space-y-3.5"
             >
               {regError && (
-                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-bold text-rose-700 flex items-start gap-2">
+                <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/25 text-xs font-medium text-rose-600 dark:text-rose-400 flex items-start gap-2">
                   <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                   <span>{regError}</span>
                 </div>
               )}
 
-              {/* Live Avatar Preview + Name & Age */}
-              <div className="flex items-center gap-3 p-3 rounded-2xl bg-[#ECFDF5]/60 border border-emerald-200/80">
-                <Avatar
-                  name={regName.trim() || 'Sportly TM'}
-                  color={regColor}
-                  size="lg"
-                  className="ring-2 ring-white shadow-sm shrink-0"
-                />
-                <div className="min-w-0">
-                  <p className="text-xs font-extrabold text-[#064E3B] truncate">
-                    {regName.trim() || 'Profilul tău de jucător'}
-                  </p>
-                  <p className="text-[11px] font-semibold text-emerald-800 flex items-center gap-1 mt-0.5 truncate">
-                    <MapPin className="w-3 h-3 text-emerald-600 shrink-0" />
-                    <span>
-                      {regNeighborhood} • {regSport}
-                    </span>
-                  </p>
+              {/* Live Avatar Preview */}
+              <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-zinc-50 dark:bg-zinc-800/50 border border-zinc-200/80 dark:border-zinc-800">
+                <div className="flex items-center gap-3 min-w-0">
+                  <Avatar
+                    name={regName.trim() || 'TM'}
+                    color={regColor}
+                    size="md"
+                    className="shrink-0"
+                  />
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 truncate">
+                      {regName.trim() || 'Profilul tău'}
+                    </p>
+                    <p className="text-[11px] text-zinc-500 dark:text-zinc-400 flex items-center gap-1 mt-0.5 truncate">
+                      <MapPin className="w-3 h-3 shrink-0" />
+                      <span>
+                        {regNeighborhood} · {regSport}
+                      </span>
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1 shrink-0">
+                  {(Object.keys(AVATAR_PALETTE) as AvatarColor[])
+                    .slice(0, 5)
+                    .map((col) => {
+                      const pal = AVATAR_PALETTE[col];
+                      const selected = regColor === col;
+                      return (
+                        <button
+                          key={col}
+                          type="button"
+                          onClick={() => setRegColor(col)}
+                          aria-label={`Culoare avatar ${pal.label}`}
+                          className={`w-5 h-5 rounded-full ${pal.bg} flex items-center justify-center text-white transition-transform ${
+                            selected
+                              ? 'ring-2 ring-offset-1 ring-zinc-900 dark:ring-zinc-100 dark:ring-offset-zinc-900 scale-110'
+                              : 'opacity-70 hover:opacity-100'
+                          }`}
+                        />
+                      );
+                    })}
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="sm:col-span-2">
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Numele tău *
+              <div className="grid grid-cols-3 gap-2.5">
+                <div className="col-span-2">
+                  <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">
+                    Nume *
                   </label>
                   <input
                     type="text"
@@ -368,11 +390,11 @@ export const AuthModal: React.FC = () => {
                     value={regName}
                     onChange={(e) => setRegName(e.target.value)}
                     placeholder="Ex: Andrei Popa"
-                    className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    className="w-full min-h-[42px] px-3.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-800/50 focus:bg-white dark:focus:bg-zinc-900 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">
                     Vârstă *
                   </label>
                   <input
@@ -381,14 +403,14 @@ export const AuthModal: React.FC = () => {
                     max={90}
                     value={regAge}
                     onChange={(e) => setRegAge(e.target.value)}
-                    className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-800/50 focus:bg-white dark:focus:bg-zinc-900 text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">
                     Email *
                   </label>
                   <input
@@ -397,12 +419,12 @@ export const AuthModal: React.FC = () => {
                     value={regEmail}
                     onChange={(e) => setRegEmail(e.target.value)}
                     placeholder="andrei@email.com"
-                    className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    className="w-full min-h-[42px] px-3.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-800/50 focus:bg-white dark:focus:bg-zinc-900 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Parolă (minim 6 caractere) *
+                  <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">
+                    Parolă (min. 6 car.) *
                   </label>
                   <div className="relative">
                     <input
@@ -410,8 +432,8 @@ export const AuthModal: React.FC = () => {
                       autoComplete="new-password"
                       value={regPassword}
                       onChange={(e) => setRegPassword(e.target.value)}
-                      placeholder="Alege o parolă..."
-                      className="w-full min-h-[44px] pl-3.5 pr-10 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      placeholder="Parolă..."
+                      className="w-full min-h-[42px] pl-3.5 pr-9 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-800/50 focus:bg-white dark:focus:bg-zinc-900 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
                     />
                     <button
                       type="button"
@@ -419,7 +441,7 @@ export const AuthModal: React.FC = () => {
                       aria-label={
                         showPassword ? 'Ascunde parola' : 'Arată parola'
                       }
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200"
                     >
                       {showPassword ? (
                         <EyeOff className="w-4 h-4" />
@@ -431,15 +453,15 @@ export const AuthModal: React.FC = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Cartier în Timișoara
+                  <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">
+                    Cartier
                   </label>
                   <select
                     value={regNeighborhood}
                     onChange={(e) => setRegNeighborhood(e.target.value)}
-                    className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-xs font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-800/50 text-xs font-medium text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
                   >
                     {TIMISOARA_NEIGHBORHOODS.map((z) => (
                       <option key={z} value={z}>
@@ -450,15 +472,15 @@ export const AuthModal: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Sportul tău preferat
+                  <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">
+                    Sport preferat
                   </label>
                   <select
                     value={regSport}
                     onChange={(e) =>
                       setRegSport(e.target.value as SportCategory)
                     }
-                    className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-xs font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-800/50 text-xs font-medium text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
                   >
                     {SPORT_CATEGORIES.map((s) => (
                       <option key={s} value={s}>
@@ -469,55 +491,15 @@ export const AuthModal: React.FC = () => {
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                  Culoare insignă jucător
-                </label>
-                <div className="flex flex-wrap items-center gap-2">
-                  {(Object.keys(AVATAR_PALETTE) as AvatarColor[]).map((col) => {
-                    const pal = AVATAR_PALETTE[col];
-                    const selected = regColor === col;
-                    return (
-                      <button
-                        key={col}
-                        type="button"
-                        onClick={() => setRegColor(col)}
-                        aria-label={`Culoare avatar ${pal.label}`}
-                        className={`w-8 h-8 rounded-full ${pal.bg} flex items-center justify-center text-white transition-transform ${
-                          selected
-                            ? 'ring-2 ring-offset-2 ring-[#064E3B] scale-110'
-                            : 'opacity-80 hover:opacity-100'
-                        }`}
-                      >
-                        {selected && <Check className="w-3.5 h-3.5 stroke-[3]" />}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full min-h-[48px] px-5 py-3 rounded-2xl bg-[#10B981] hover:bg-emerald-600 disabled:opacity-60 text-white text-sm font-extrabold inline-flex items-center justify-center gap-2 shadow-md transition-all"
+                className="w-full min-h-[44px] px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-all"
               >
-                <Sparkles className="w-4 h-4" />
                 <span>
-                  {isSubmitting
-                    ? 'Se creează contul...'
-                    : 'Creează contul & Intră pe teren'}
+                  {isSubmitting ? 'Se creează contul...' : 'Creează contul'}
                 </span>
               </button>
-
-              <div className="text-center pt-1">
-                <button
-                  type="button"
-                  onClick={() => setTab('login')}
-                  className="text-xs font-bold text-emerald-700 hover:text-[#064E3B] hover:underline"
-                >
-                  Ai deja cont? Intră în cont aici →
-                </button>
-              </div>
             </form>
           ) : (
             <form
@@ -526,15 +508,15 @@ export const AuthModal: React.FC = () => {
               className="space-y-3.5"
             >
               {loginError && (
-                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-bold text-rose-700 flex items-start gap-2">
+                <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/25 text-xs font-medium text-rose-600 dark:text-rose-400 flex items-start gap-2">
                   <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                   <span>{loginError}</span>
                 </div>
               )}
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Adresa de email *
+                <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">
+                  Email *
                 </label>
                 <input
                   type="email"
@@ -542,14 +524,14 @@ export const AuthModal: React.FC = () => {
                   value={loginEmail}
                   onChange={(e) => setLoginEmail(e.target.value)}
                   placeholder="nume@email.com"
-                  className="w-full min-h-[46px] px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-800/50 focus:bg-white dark:focus:bg-zinc-900 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
                 />
               </div>
 
               {isSupabaseCloudActive && (
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Parola contului *
+                  <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">
+                    Parolă *
                   </label>
                   <div className="relative">
                     <input
@@ -558,7 +540,7 @@ export const AuthModal: React.FC = () => {
                       value={loginPassword}
                       onChange={(e) => setLoginPassword(e.target.value)}
                       placeholder="Introdu parola..."
-                      className="w-full min-h-[46px] pl-3.5 pr-10 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      className="w-full min-h-[44px] pl-3.5 pr-10 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-800/50 focus:bg-white dark:focus:bg-zinc-900 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
                     />
                     <button
                       type="button"
@@ -566,7 +548,7 @@ export const AuthModal: React.FC = () => {
                       aria-label={
                         showPassword ? 'Ascunde parola' : 'Arată parola'
                       }
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200"
                     >
                       {showPassword ? (
                         <EyeOff className="w-4 h-4" />
@@ -581,32 +563,20 @@ export const AuthModal: React.FC = () => {
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full min-h-[48px] px-5 py-3 rounded-2xl bg-[#10B981] hover:bg-emerald-600 disabled:opacity-60 text-white text-sm font-extrabold inline-flex items-center justify-center gap-2 shadow-md transition-all"
+                className="w-full min-h-[44px] px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-all"
               >
-                <LogIn className="w-4 h-4" />
                 <span>
                   {isSubmitting ? 'Se conectează...' : 'Intră în cont'}
                 </span>
               </button>
 
-              <div className="text-center pt-1">
-                <button
-                  type="button"
-                  onClick={() => setTab('register')}
-                  className="text-xs font-bold text-emerald-700 hover:text-[#064E3B] hover:underline"
-                >
-                  Ești nou pe SportlyTM? Creează cont în 20 secunde →
-                </button>
-              </div>
-
-              {/* Offline local dev multi-user switcher ONLY when Supabase Cloud is NOT configured */}
               {!isSupabaseCloudActive && (
-                <div className="pt-4 border-t border-slate-200">
-                  <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500 flex items-center gap-1.5 mb-2.5">
-                    <Users className="w-3.5 h-3.5 text-emerald-600" />
-                    <span>Mod local offline – Alege un jucător</span>
+                <div className="pt-4 border-t border-zinc-100 dark:border-zinc-800">
+                  <h3 className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5 mb-2">
+                    <Users className="w-3.5 h-3.5" />
+                    <span>Mod local – Alege un jucător</span>
                   </h3>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto pr-1">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-44 overflow-y-auto pr-1">
                     {allProfiles.map((u) => {
                       const active = u.id === currentUserId;
                       return (
@@ -617,29 +587,29 @@ export const AuthModal: React.FC = () => {
                             switchLocalUser(u.id);
                             closeAuthModal();
                           }}
-                          className={`p-2.5 rounded-2xl border flex items-center justify-between gap-2 text-left transition-all ${
+                          className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 text-left transition-all ${
                             active
-                              ? 'bg-[#ECFDF5] border-emerald-400 ring-1 ring-emerald-300'
-                              : 'bg-slate-50/70 hover:bg-white border-slate-200'
+                              ? 'bg-emerald-500/10 border-emerald-500/40'
+                              : 'bg-zinc-50 dark:bg-zinc-800/50 border-zinc-200 dark:border-zinc-800'
                           }`}
                         >
-                          <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="flex items-center gap-2 min-w-0">
                             <Avatar
                               name={u.name}
                               color={u.avatarColor}
                               size="sm"
                             />
                             <div className="min-w-0">
-                              <p className="text-xs font-extrabold text-[#064E3B] truncate">
+                              <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 truncate">
                                 {u.name}
                               </p>
-                              <p className="text-[11px] text-slate-500 truncate">
+                              <p className="text-[11px] text-zinc-500 truncate">
                                 {u.neighborhood}
                               </p>
                             </div>
                           </div>
                           {active && (
-                            <Check className="w-4 h-4 text-emerald-600 shrink-0 stroke-[3]" />
+                            <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                           )}
                         </button>
                       );
@@ -652,13 +622,13 @@ export const AuthModal: React.FC = () => {
         </div>
 
         {/* Soft Browse Footer Option */}
-        <div className="px-5 py-3.5 bg-[#F8FAFC] border-t border-slate-200/90 text-center">
+        <div className="px-5 py-3 bg-zinc-50 dark:bg-zinc-950/60 border-t border-zinc-100 dark:border-zinc-800 text-center">
           <button
             type="button"
             onClick={closeAuthModal}
-            className="text-xs font-bold text-slate-500 hover:text-[#064E3B] inline-flex items-center justify-center gap-1 transition-colors"
+            className="text-xs font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200 inline-flex items-center justify-center gap-1 transition-colors"
           >
-            <span>Vreau doar să arunc o privire pe hartă &amp; meciuri</span>
+            <span>Explorează meciurile fără cont</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>

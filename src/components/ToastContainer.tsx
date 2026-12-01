@@ -9,7 +9,7 @@ export const ToastContainer: React.FC = () => {
 
   return (
     <div
-      className="fixed top-20 right-4 left-4 sm:left-auto sm:w-96 z-[60] flex flex-col gap-2.5 pointer-events-none"
+      className="fixed top-16 sm:top-20 right-4 left-4 sm:left-auto sm:w-96 z-[60] flex flex-col gap-2 pointer-events-none"
       aria-live="polite"
     >
       {toasts.map((toast) => {
@@ -19,29 +19,23 @@ export const ToastContainer: React.FC = () => {
         return (
           <div
             key={toast.id}
-            className={`pointer-events-auto flex items-start gap-3 p-4 rounded-2xl border shadow-lg backdrop-blur-md transition-all duration-200 ${
-              isSuccess
-                ? 'bg-white/95 border-emerald-200 text-slate-900'
-                : isWarning
-                ? 'bg-amber-50/95 border-amber-200 text-amber-950'
-                : 'bg-white/95 border-slate-200 text-slate-900'
-            }`}
+            className="pointer-events-auto flex items-start gap-3 p-3.5 rounded-2xl border border-zinc-200/90 dark:border-zinc-800 bg-white/95 dark:bg-zinc-900/95 text-zinc-900 dark:text-zinc-100 shadow-xl backdrop-blur-md transition-all"
           >
             <div className="mt-0.5 shrink-0">
               {isSuccess ? (
-                <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+                <CheckCircle2 className="w-4 h-4 text-emerald-500" />
               ) : isWarning ? (
-                <AlertCircle className="w-5 h-5 text-amber-600" />
+                <AlertCircle className="w-4 h-4 text-amber-500" />
               ) : (
-                <Info className="w-5 h-5 text-teal-600" />
+                <Info className="w-4 h-4 text-zinc-500 dark:text-zinc-400" />
               )}
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-bold text-[#064E3B] leading-snug">
+              <p className="text-xs sm:text-sm font-semibold leading-snug">
                 {toast.title}
               </p>
               {toast.description && (
-                <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
+                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5 leading-relaxed">
                   {toast.description}
                 </p>
               )}
@@ -50,9 +44,9 @@ export const ToastContainer: React.FC = () => {
               type="button"
               onClick={() => dismissToast(toast.id)}
               aria-label="Închide notificarea"
-              className="p-1.5 -mr-1 -mt-1 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+              className="p-1 -mr-1 -mt-1 rounded-lg text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 transition-colors"
             >
-              <X className="w-4 h-4" />
+              <X className="w-3.5 h-3.5" />
             </button>
           </div>
         );
