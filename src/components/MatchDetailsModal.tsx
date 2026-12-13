@@ -27,9 +27,18 @@ import {
   RotateCcw,
   Trophy,
   ThumbsUp,
+  PhoneCall,
+  Sparkles,
 } from 'lucide-react';
 import type { SkillLevel } from '../types';
 import { useSportly } from '../context/SportlyContext';
+import {
+  buildTelUrl,
+  buildWhatsAppBookingUrl,
+  formatBookingSlotRo,
+  formatRomanianPhoneDisplay,
+  hasVenueWhatsApp,
+} from '../utils/bookingHelpers';
 import {
   buildGoogleCalendarUrl,
   downloadMatchIcsFile,
@@ -82,10 +91,13 @@ export const MatchDetailsModal: React.FC = () => {
     hasVotedKudos,
     toggleMatchKudos,
     saveMatchFinalScore,
+    bookingsByMatchId,
+    openBookingModal,
     addToast,
   } = useSportly();
 
   const match = matches.find((m) => m.id === selectedMatchId);
+  const matchBooking = match ? bookingsByMatchId[match.id] : undefined;
 
   const [activeSection, setActiveSection] = useState<'details' | 'chat'>(
     'details'
@@ -1027,20 +1039,151 @@ export const MatchDetailsModal: React.FC = () => {
 
               {/* Combined Location & Calendar Card */}
               <div className="rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-800/40 p-4 space-y-3">
-                <div className="flex items-start gap-2.5">
-                  <MapPin className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
-                  <div className="min-w-0">
-                    <p className="font-semibold text-sm text-zinc-900 dark:text-zinc-100">
-                      {match.venueName}
-                    </p>
-                    <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-                      {match.neighborhood} · {match.address}
-                      {venue ? ` · ${venue.surface}` : ''}
-                    </p>
+                <div className="flex items-start justify-between gap-2.5">
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <MapPin className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                    <div className="min-w-0">
+                      <p className="font-semibold text-sm text-zinc-900 dark:text-zinc-100">
+                        {match.venueName}
+                      </p>
+                      <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                        {match.neighborhood} · {match.address}
+                        {venue ? ` · ${venue.surface}` : ''}
+                      </p>
+                    </div>
                   </div>
+
+                  {matchBooking && (
+                    <span
+                      className={`px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 inline-flex items-center gap-1 ${
+                        matchBooking.status === 'confirmed'
+                          ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                          : matchBooking.status === 'pending'
+                          ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                          : matchBooking.status === 'rejected'
+                          ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
+                          : 'bg-zinc-200 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400'
+                      }`}
+                    >
+                      {matchBooking.status === 'confirmed'
+                        ? 'Teren confirmat ✓'
+                        : matchBooking.status === 'pending'
+                        ? 'Cerere în așteptare'
+                        : matchBooking.status === 'rejected'
+                        ? 'Oră indisponibilă'
+                        : 'Cerere anulată'}
+                    </span>
+                  )}
                 </div>
 
+                {matchBooking && (
+                  <div
+                    className={`rounded-xl p-3 border text-xs space-y-1.5 ${
+                      matchBooking.status === 'confirmed'
+                        ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-900 dark:text-emerald-200'
+                        : matchBooking.status === 'rejected'
+                        ? 'bg-rose-500/10 border-rose-500/25 text-rose-900 dark:text-rose-200'
+                        : 'bg-amber-500/10 border-amber-500/25 text-amber-900 dark:text-amber-200'
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-semibold">
+                        Interval rezervare:{' '}
+                        {formatBookingSlotRo(
+                          matchBooking.startTimeISO,
+                          matchBooking.endTimeISO
+                        )}
+                      </span>
+                      {isHost &&
+                        (matchBooking.status === 'pending' ||
+                          matchBooking.status === 'confirmed') && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              openBookingModal(match.venueId, match.id)
+                            }
+                            className="underline font-bold hover:opacity-80"
+                          >
+                            Vezi link / Retrimite la bază
+                          </button>
+                        )}
+                    </div>
+                    {matchBooking.proposedNote && (
+                      <p className="text-xs font-medium opacity-95">
+                        Notă de la bază: „{matchBooking.proposedNote}”
+                      </p>
+                    )}
+                  </div>
+                )}
+
                 <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-zinc-200/70 dark:border-zinc-800">
+                  {isHost &&
+                    !isPast &&
+                    venue &&
+                    (venue.bookingMode === 'request' || !venue.isFree) && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          openBookingModal(match.venueId, match.id)
+                        }
+                        className="min-h-[34px] px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs inline-flex items-center gap-1.5 transition-colors shadow-sm"
+                      >
+                        <Sparkles className="w-3.5 h-3.5" />
+                        <span>
+                          {matchBooking &&
+                          (matchBooking.status === 'pending' ||
+                            matchBooking.status === 'confirmed')
+                            ? 'Detalii cerere rezervare'
+                            : 'Rezervă terenul (1-click)'}
+                        </span>
+                      </button>
+                    )}
+
+                  {isHost &&
+                    !isPast &&
+                    venue &&
+                    hasVenueWhatsApp(venue) &&
+                    !matchBooking && (
+                      <a
+                        href={
+                          buildWhatsAppBookingUrl({
+                            venue,
+                            sport: match.sport,
+                            slotLabel: formatMatchDateTime(
+                              match.dateISO,
+                              match.time,
+                              match.displayDayHint
+                            ),
+                            playersCount: match.totalSpots,
+                            organizerName:
+                              hostProfile?.name || 'Organizator SportlyTM',
+                          }) || '#'
+                        }
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="min-h-[34px] px-3 py-1 rounded-lg bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 font-semibold text-xs inline-flex items-center gap-1.5 transition-colors"
+                      >
+                        <MessageCircle className="w-3.5 h-3.5" />
+                        <span>WhatsApp bază</span>
+                      </a>
+                    )}
+
+                  {isHost &&
+                    !isPast &&
+                    venue &&
+                    !hasVenueWhatsApp(venue) &&
+                    venue.phone && (
+                      <a
+                        href={buildTelUrl(venue.phone) || '#'}
+                        className="min-h-[34px] px-3 py-1 rounded-lg bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 font-semibold text-xs inline-flex items-center gap-1.5 transition-colors"
+                      >
+                        <PhoneCall className="w-3.5 h-3.5" />
+                        <span>
+                          Sună baza ({formatRomanianPhoneDisplay(venue.phone)})
+                        </span>
+                      </a>
+                    )}
+
                   {venue && (
                     <button
                       type="button"

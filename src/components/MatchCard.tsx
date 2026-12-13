@@ -34,11 +34,14 @@ export const MatchCard: React.FC<MatchCardProps> = ({
   const {
     users,
     currentUserId,
+    bookingsByMatchId,
     toggleJoinMatch,
     openMatchDetails,
     openPlayerProfile,
     copyMatchInvite,
   } = useSportly();
+
+  const matchBooking = bookingsByMatchId[match.id];
 
   const sportMeta = SPORT_CONFIG[match.sport];
   const SportIcon = getSportIcon(match.sport, match.sportSubLabel);
@@ -134,6 +137,23 @@ export const MatchCard: React.FC<MatchCardProps> = ({
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-400">
                   <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
                   În desfășurare
+                </span>
+              )}
+              {matchBooking?.status === 'confirmed' && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                  <Check className="w-3 h-3 stroke-[2.5]" />
+                  <span>Teren confirmat</span>
+                </span>
+              )}
+              {matchBooking?.status === 'pending' && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-300">
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                  <span>Rezervare în așteptare</span>
+                </span>
+              )}
+              {matchBooking?.status === 'rejected' && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-500/15 text-rose-700 dark:text-rose-300">
+                  <span>Oră indisponibilă</span>
                 </span>
               )}
             </div>

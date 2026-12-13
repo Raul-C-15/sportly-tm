@@ -271,7 +271,13 @@ export const CreateMatchView: React.FC = () => {
         if (Math.abs(da - db) > 50) return da - db;
       }
       const rank = (item: Venue) =>
-        item.source === 'custom' ? 0 : item.source === 'curated' ? 1 : 2;
+        item.source === 'custom'
+          ? 0
+          : item.bookingMode === 'request'
+          ? 1
+          : item.source === 'curated'
+          ? 2
+          : 3;
       const rDiff = rank(a) - rank(b);
       if (rDiff !== 0) return rDiff;
       return a.name.localeCompare(b.name, 'ro');
@@ -903,15 +909,22 @@ export const CreateMatchView: React.FC = () => {
                             )}
                           </span>
                           <div className="min-w-0">
-                            <p
-                              className={`text-xs sm:text-sm font-semibold truncate ${
-                                active
-                                  ? 'text-emerald-800 dark:text-emerald-300'
-                                  : 'text-zinc-900 dark:text-zinc-100'
-                              }`}
-                            >
-                              {v.name}
-                            </p>
+                            <div className="flex items-center gap-1.5">
+                              <p
+                                className={`text-xs sm:text-sm font-semibold truncate ${
+                                  active
+                                    ? 'text-emerald-800 dark:text-emerald-300'
+                                    : 'text-zinc-900 dark:text-zinc-100'
+                                }`}
+                              >
+                                {v.name}
+                              </p>
+                              {v.bookingMode === 'request' && (
+                                <span className="px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold shrink-0">
+                                  Cerere 1-click
+                                </span>
+                              )}
+                            </div>
                             <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
                               {v.neighborhood} · {v.surface}
                               {distMeters !== null

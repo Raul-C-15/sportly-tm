@@ -551,8 +551,8 @@ export const INITIAL_VENUE_REPORTS: VenueStatusReport[] = [
   },
 ];
 
-export const STORAGE_KEY = 'sportlytm_state_v6';
-export const STATE_VERSION = 6;
+export const STORAGE_KEY = 'sportlytm_state_v7';
+export const STATE_VERSION = 7;
 
 export function buildInitialState(): SportlyPersistedState {
   return {

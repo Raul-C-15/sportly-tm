@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sportlytm-shell-v3';
+const CACHE_NAME = 'sportlytm-shell-v4';
 const PRECACHE_URLS = [
   '/',
   '/index.html',

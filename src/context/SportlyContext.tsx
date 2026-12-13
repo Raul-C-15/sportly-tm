@@ -27,6 +27,8 @@ import type {
   ActiveTab,
   AppNotification,
   AvatarColor,
+  BookingStatus,
+  CreateBookingRequestInput,
   CreateMatchInput,
   CrowdLevel,
   EquipmentItem,
@@ -40,8 +42,13 @@ import type {
   UpdateMatchInput,
   UserGeoLocation,
   Venue,
+  VenueBooking,
   VenueStatusReport,
 } from '../types';
+import {
+  buildBucharestSlotTimestamps,
+  saveOrganizerPhoneLocally,
+} from '../utils/bookingHelpers';
 import {
   NEIGHBORHOOD_COORDS,
   calculateCostPerPlayer,
@@ -459,6 +466,27 @@ interface SportlyContextValue {
   hasVotedKudos: (matchId: string, targetUserId: string) => boolean;
   toggleMatchKudos: (matchId: string, targetUserId: string) => Promise<void>;
   saveMatchFinalScore: (matchId: string, finalScore: string) => Promise<boolean>;
+  // Venue Bookings (Etapa 1 – Request-to-Book)
+  bookings: VenueBooking[];
+  bookingsByMatchId: Record<string, VenueBooking>;
+  bookingModalState: {
+    open: boolean;
+    venueId: string | null;
+    matchId: string | null;
+  };
+  openBookingModal: (venueId: string, matchId?: string | null) => void;
+  closeBookingModal: () => void;
+  createBookingRequest: (input: CreateBookingRequestInput) => Promise<{
+    ok: boolean;
+    booking?: VenueBooking;
+    confirmToken?: string;
+    error?: string;
+  }>;
+  fetchOrganizerBookingSecret: (bookingId: string) => Promise<{
+    organizerPhone: string;
+    confirmToken: string;
+  } | null>;
+  cancelBookingRequest: (bookingId: string) => Promise<boolean>;
   updateCurrentUserProfile: (updates: Partial<PlayerProfile>) => void;
   isUploadingAvatar: boolean;
   uploadCurrentUserAvatar: (file: File) => Promise<boolean>;
@@ -520,6 +548,30 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
   const [isUploadingAvatar, setIsUploadingAvatar] = useState<boolean>(false);
   const [sentInviteKeys, setSentInviteKeys] = useState<string[]>([]);
   const [matchKudos, setMatchKudos] = useState<MatchKudosVote[]>([]);
+  const [bookings, setBookings] = useState<VenueBooking[]>(() => {
+    try {
+      const raw = window.localStorage.getItem('sportlytm_local_bookings_v1');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed as VenueBooking[];
+      }
+    } catch {
+      // ignore
+    }
+    return [];
+  });
+  const [bookingModalState, setBookingModalState] = useState<{
+    open: boolean;
+    venueId: string | null;
+    matchId: string | null;
+  }>({
+    open: false,
+    venueId: null,
+    matchId: null,
+  });
+  const organizerSecretCacheRef = useRef<
+    Record<string, { organizerPhone: string; confirmToken: string }>
+  >({});
   const [inspectedPlayerId, setInspectedPlayerId] = useState<string | null>(
     getInitialPlayerIdFromUrl
   );
@@ -1018,6 +1070,7 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
         { data: equipRows },
         { data: msgRows },
         { data: kudosRows },
+        { data: bookingRows },
       ] = await Promise.all([
         supabase
           .from('profiles')
@@ -1048,6 +1101,12 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
         supabase
           .from('match_kudos')
           .select('match_id, voter_id, target_user_id'),
+        supabase
+          .from('bookings')
+          .select(
+            'id, venue_id, venue_name, venue_address, match_id, organizer_id, sport, players_count, start_time, end_time, status, source, proposed_note, responded_at, created_at'
+          )
+          .order('created_at', { ascending: false }),
       ]);
 
       // Discard stale snapshot if a local mutation began after this fetch started
@@ -1065,6 +1124,34 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
             voterId: String(k.voter_id),
             targetUserId: String(k.target_user_id),
           }))
+        );
+      }
+
+      if (Array.isArray(bookingRows)) {
+        setBookings(
+          bookingRows.map((b) => {
+            const bid = String(b.id);
+            const cachedSecret = organizerSecretCacheRef.current[bid];
+            return {
+              id: bid,
+              venueId: String(b.venue_id),
+              venueName: String(b.venue_name),
+              venueAddress: String(b.venue_address || ''),
+              matchId: b.match_id ? String(b.match_id) : null,
+              organizerId: String(b.organizer_id),
+              sport: (b.sport as SportCategory) || 'Fotbal Sintetic',
+              playersCount: Number(b.players_count) || 10,
+              startTimeISO: String(b.start_time),
+              endTimeISO: String(b.end_time),
+              status: (b.status as BookingStatus) || 'pending',
+              source: b.source === 'phone_manual' ? 'phone_manual' : 'app',
+              proposedNote: b.proposed_note ? String(b.proposed_note) : null,
+              respondedAtISO: b.responded_at ? String(b.responded_at) : null,
+              createdAtISO: String(b.created_at),
+              confirmToken: cachedSecret?.confirmToken,
+              organizerPhone: cachedSecret?.organizerPhone,
+            };
+          })
         );
       }
 
@@ -1430,6 +1517,11 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'match_kudos' },
+        scheduleRealtimePull
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'bookings' },
         scheduleRealtimePull
       )
       .subscribe();
@@ -3234,6 +3326,284 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
     [requireCloudAuthIfActive, supabase, pullSupabaseSnapshot, addToast]
   );
 
+  // Venue Bookings (Etapa 1 – Request-to-Book)
+  const bookingsByMatchId = useMemo(() => {
+    const map: Record<string, VenueBooking> = {};
+    for (const b of bookings) {
+      if (!b.matchId) continue;
+      const existing = map[b.matchId];
+      if (!existing) {
+        map[b.matchId] = b;
+      } else {
+        const existingActive =
+          existing.status === 'confirmed' || existing.status === 'pending';
+        const candidateActive =
+          b.status === 'confirmed' || b.status === 'pending';
+        if (candidateActive && !existingActive) {
+          map[b.matchId] = b;
+        }
+      }
+    }
+    return map;
+  }, [bookings]);
+
+  const openBookingModal = useCallback(
+    (venueId: string, matchId?: string | null) => {
+      if (!requireCloudAuthIfActive('a solicita rezervarea unui teren')) {
+        return;
+      }
+      setBookingModalState({
+        open: true,
+        venueId,
+        matchId: matchId ?? null,
+      });
+    },
+    [requireCloudAuthIfActive]
+  );
+
+  const closeBookingModal = useCallback(() => {
+    setBookingModalState({
+      open: false,
+      venueId: null,
+      matchId: null,
+    });
+  }, []);
+
+  const createBookingRequest = useCallback(
+    async (
+      input: CreateBookingRequestInput
+    ): Promise<{
+      ok: boolean;
+      booking?: VenueBooking;
+      confirmToken?: string;
+      error?: string;
+    }> => {
+      if (!requireCloudAuthIfActive('a solicita rezervarea terenului')) {
+        return { ok: false, error: 'Autentificare necesară.' };
+      }
+
+      const venue = stateRef.current.venues.find(
+        (v) => v.id === input.venueId
+      );
+      const venueName = venue?.name || 'Bază sportivă Timișoara';
+      const venueAddress = venue?.address || '';
+      const cleanPhone = input.organizerPhone.trim();
+      saveOrganizerPhoneLocally(cleanPhone);
+
+      const { startTimeISO, endTimeISO } = buildBucharestSlotTimestamps(
+        input.dateISO,
+        input.time,
+        input.durationMinutes
+      );
+
+      if (supabase) {
+        const { data, error } = await supabase.rpc('create_booking_request', {
+          p_venue_id: input.venueId,
+          p_venue_name: venueName,
+          p_venue_address: venueAddress,
+          p_match_id: input.matchId ?? null,
+          p_sport: input.sport,
+          p_players_count: input.playersCount,
+          p_start_time: startTimeISO,
+          p_end_time: endTimeISO,
+          p_organizer_phone: cleanPhone,
+        });
+
+        if (error || !data) {
+          const msg =
+            error?.message || 'Nu s-a putut înregistra cererea de rezervare.';
+          addToast('Eroare la rezervare', msg, 'warning');
+          return { ok: false, error: msg };
+        }
+
+        const res = data as {
+          ok?: boolean;
+          booking_id?: string;
+          confirm_token?: string;
+          status?: BookingStatus;
+          start_time?: string;
+          end_time?: string;
+        };
+
+        const bookingId = String(res.booking_id || '');
+        const confirmToken = String(res.confirm_token || '');
+
+        if (bookingId && confirmToken) {
+          organizerSecretCacheRef.current[bookingId] = {
+            organizerPhone: cleanPhone,
+            confirmToken,
+          };
+        }
+
+        const newBooking: VenueBooking = {
+          id: bookingId,
+          venueId: input.venueId,
+          venueName,
+          venueAddress,
+          matchId: input.matchId ?? null,
+          organizerId: activeUserId,
+          sport: input.sport,
+          playersCount: input.playersCount,
+          startTimeISO: res.start_time || startTimeISO,
+          endTimeISO: res.end_time || endTimeISO,
+          status: res.status || 'pending',
+          source: 'app',
+          createdAtISO: new Date().toISOString(),
+          confirmToken,
+          organizerPhone: cleanPhone,
+        };
+
+        setBookings((prev) => [
+          newBooking,
+          ...prev.filter((b) => b.id !== bookingId),
+        ]);
+
+        await pullSupabaseSnapshot();
+        addToast(
+          'Cerere de rezervare creată!',
+          'Trimite acum linkul de confirmare către baza sportivă.',
+          'success'
+        );
+
+        return {
+          ok: true,
+          booking: newBooking,
+          confirmToken,
+        };
+      }
+
+      // Offline / local mode fallback
+      const localToken = Array.from({ length: 32 }, () =>
+        Math.floor(Math.random() * 16).toString(16)
+      ).join('');
+      const localBooking: VenueBooking = {
+        id: `local-booking-${Date.now()}`,
+        venueId: input.venueId,
+        venueName,
+        venueAddress,
+        matchId: input.matchId ?? null,
+        organizerId: activeUserId,
+        sport: input.sport,
+        playersCount: input.playersCount,
+        startTimeISO,
+        endTimeISO,
+        status: 'pending',
+        source: 'app',
+        createdAtISO: new Date().toISOString(),
+        confirmToken: localToken,
+        organizerPhone: cleanPhone,
+      };
+
+      setBookings((prev) => {
+        const next = [localBooking, ...prev];
+        try {
+          window.localStorage.setItem(
+            'sportlytm_local_bookings_v1',
+            JSON.stringify(next)
+          );
+        } catch {
+          // ignore
+        }
+        return next;
+      });
+
+      addToast(
+        'Cerere de rezervare pregătită!',
+        'Trimite mesajul către baza sportivă.',
+        'success'
+      );
+
+      return {
+        ok: true,
+        booking: localBooking,
+        confirmToken: localToken,
+      };
+    },
+    [
+      requireCloudAuthIfActive,
+      supabase,
+      activeUserId,
+      pullSupabaseSnapshot,
+      addToast,
+    ]
+  );
+
+  const fetchOrganizerBookingSecret = useCallback(
+    async (
+      bookingId: string
+    ): Promise<{ organizerPhone: string; confirmToken: string } | null> => {
+      const cached = organizerSecretCacheRef.current[bookingId];
+      if (cached?.confirmToken) {
+        return cached;
+      }
+
+      const localFound = bookings.find((b) => b.id === bookingId);
+      if (localFound?.confirmToken && localFound?.organizerPhone) {
+        return {
+          organizerPhone: localFound.organizerPhone,
+          confirmToken: localFound.confirmToken,
+        };
+      }
+
+      if (!supabase) return null;
+
+      const { data, error } = await supabase.rpc(
+        'get_organizer_booking_secret',
+        {
+          p_booking_id: bookingId,
+        }
+      );
+
+      if (error || !data) return null;
+      const parsed = data as {
+        organizer_phone?: string;
+        confirm_token?: string;
+      };
+      if (!parsed.confirm_token) return null;
+
+      const secret = {
+        organizerPhone: String(parsed.organizer_phone || ''),
+        confirmToken: String(parsed.confirm_token),
+      };
+      organizerSecretCacheRef.current[bookingId] = secret;
+      return secret;
+    },
+    [bookings, supabase]
+  );
+
+  const cancelBookingRequest = useCallback(
+    async (bookingId: string): Promise<boolean> => {
+      if (!requireCloudAuthIfActive('a anula cererea de rezervare')) {
+        return false;
+      }
+
+      if (supabase) {
+        const { data, error } = await supabase.rpc('cancel_booking_request', {
+          p_booking_id: bookingId,
+        });
+        if (error || !data || (data as { ok?: boolean }).ok === false) {
+          addToast(
+            'Nu s-a putut anula rezervarea',
+            error?.message || 'Rezervarea este deja închisă sau expirată.',
+            'warning'
+          );
+          return false;
+        }
+        await pullSupabaseSnapshot();
+      } else {
+        setBookings((prev) =>
+          prev.map((b) =>
+            b.id === bookingId ? { ...b, status: 'cancelled' } : b
+          )
+        );
+      }
+
+      addToast('Cererea de rezervare a fost anulată', undefined, 'info');
+      return true;
+    },
+    [requireCloudAuthIfActive, supabase, pullSupabaseSnapshot, addToast]
+  );
+
   const buildMatchShareData = useCallback(
     (matchId: string) => {
       const match = state.matches.find((m) => m.id === matchId);
@@ -3977,6 +4347,14 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
       hasVotedKudos,
       toggleMatchKudos,
       saveMatchFinalScore,
+      bookings,
+      bookingsByMatchId,
+      bookingModalState,
+      openBookingModal,
+      closeBookingModal,
+      createBookingRequest,
+      fetchOrganizerBookingSecret,
+      cancelBookingRequest,
       updateCurrentUserProfile,
       isUploadingAvatar,
       uploadCurrentUserAvatar,
@@ -4070,6 +4448,14 @@ export const SportlyProvider: React.FC<{ children: React.ReactNode }> = ({
       hasVotedKudos,
       toggleMatchKudos,
       saveMatchFinalScore,
+      bookings,
+      bookingsByMatchId,
+      bookingModalState,
+      openBookingModal,
+      closeBookingModal,
+      createBookingRequest,
+      fetchOrganizerBookingSecret,
+      cancelBookingRequest,
       updateCurrentUserProfile,
       isUploadingAvatar,
       uploadCurrentUserAvatar,

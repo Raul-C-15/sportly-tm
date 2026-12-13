@@ -294,6 +294,10 @@ export const CURATED_TIMISOARA_VENUES: Venue[] = [
     "lng": 21.243308,
     "isFree": false,
     "hourlyRate": 95,
+    "phone": "+40731944227",
+    "whatsapp": "40731944227",
+    "isPartner": false,
+    "bookingMode": "request",
     "sports": [
       "Tenis",
       "Fotbal Sintetic"
@@ -326,6 +330,10 @@ export const CURATED_TIMISOARA_VENUES: Venue[] = [
     "lng": 21.252405,
     "isFree": false,
     "hourlyRate": 90,
+    "phone": "+40755092021",
+    "whatsapp": "40755092021",
+    "isPartner": false,
+    "bookingMode": "request",
     "sports": [
       "Tenis"
     ],
@@ -1206,6 +1214,282 @@ export const CURATED_TIMISOARA_VENUES: Venue[] = [
       "Gratis"
     ],
     "description": "Punctul preferat pentru antrenamente cu greutatea propriului corp (tracțiuni, flotări la paralele, muscle-ups) chiar în inima Complexului Studențesc."
+  },
+  {
+    "id": "venue-davia-sport",
+    "source": "curated",
+    "name": "Davia Sport – Fotbal Sintetic & Tenis",
+    "neighborhood": "Soarelui",
+    "address": "Bd. Dr. Iosif Bulbuca nr. 39, Timișoara",
+    "lat": 45.736842,
+    "lng": 21.245218,
+    "isFree": false,
+    "hourlyRate": 170,
+    "phone": "+40721322692",
+    "whatsapp": "40721322692",
+    "isPartner": false,
+    "bookingMode": "request",
+    "sports": [
+      "Fotbal Sintetic",
+      "Tenis"
+    ],
+    "sportLabels": [
+      "Minifotbal Sintetic 5v5 & 6v6",
+      "Tenis de câmp"
+    ],
+    "surface": "Gazon sintetic cu nocturnă (balon încălzit iarna)",
+    "hasLighting": true,
+    "lightingNote": "Nocturnă LED pe terenurile sintetice",
+    "hasParking": true,
+    "parkingNote": "Parcare proprie pe Bd. Dr. Iosif Bulbuca nr. 39",
+    "hasLockerRooms": true,
+    "lockerNote": "Vestiare încălzite, dușuri și terasă",
+    "extraPerks": [
+      "Cerere rapidă rezervare",
+      "Balon acoperit iarna",
+      "Parcare proprie"
+    ],
+    "description": "Bază sportivă populară pe Bd. Dr. Iosif Bulbuca nr. 39 (zona Soarelui / AEM), ideală pentru meciuri de minifotbal sintetic 5v5 și 6v6 seara după birou."
+  },
+  {
+    "id": "venue-roma-sport-giroc",
+    "source": "curated",
+    "name": "RoMa Sport Club Minifotbal – Giroc",
+    "neighborhood": "Giroc / Chișoda",
+    "address": "Str. Asociației, Giroc (lângă Calea Timișoarei)",
+    "lat": 45.712485,
+    "lng": 21.236892,
+    "isFree": false,
+    "hourlyRate": 160,
+    "phone": "+40721667809",
+    "whatsapp": "40721667809",
+    "isPartner": false,
+    "bookingMode": "request",
+    "sports": [
+      "Fotbal Sintetic"
+    ],
+    "sportLabels": [
+      "Minifotbal Sintetic 5v5 & 6v6"
+    ],
+    "surface": "Gazon sintetic de ultimă generație cu nocturnă",
+    "hasLighting": true,
+    "lightingNote": "Instalație nocturnă completă pentru meciuri de seară",
+    "hasParking": true,
+    "parkingNote": "Parcare gratuită chiar lângă teren pe Str. Asociației",
+    "hasLockerRooms": true,
+    "lockerNote": "Vestiare curate, dușuri și zonă de hidratare",
+    "extraPerks": [
+      "Cerere rapidă rezervare",
+      "Gazon sintetic îngrijit",
+      "Acces rapid din Calea Martirilor"
+    ],
+    "description": "Teren dedicat de minifotbal pe Str. Asociației în Giroc, foarte apreciat de găștile din sudul Timișoarei și Giroc pentru meciurile de seară."
+  },
+  {
+    "id": "venue-alborz-sport",
+    "source": "curated",
+    "name": "Baza Sportivă Alborz – Calea Buziașului",
+    "neighborhood": "Buziașului / Ciarda Roșie",
+    "address": "Calea Buziașului nr. 9E, Timișoara",
+    "lat": 45.738912,
+    "lng": 21.258634,
+    "isFree": false,
+    "hourlyRate": 160,
+    "phone": "+40745625622",
+    "whatsapp": "40745625622",
+    "isPartner": false,
+    "bookingMode": "request",
+    "sports": [
+      "Fotbal Sintetic"
+    ],
+    "sportLabels": [
+      "Fotbal Sintetic 5v5 & 6v6"
+    ],
+    "surface": "Gazon sintetic cu nocturnă și balon pe timp de iarnă",
+    "hasLighting": true,
+    "lightingNote": "Nocturnă puternică pe toată suprafața terenului",
+    "hasParking": true,
+    "parkingNote": "Locuri de parcare în incinta de pe Calea Buziașului 9E",
+    "hasLockerRooms": true,
+    "lockerNote": "Vestiare cu dușuri și zonă de așteptare",
+    "extraPerks": [
+      "Cerere rapidă rezervare",
+      "Nocturnă",
+      "Vestiare & dușuri"
+    ],
+    "description": "Bază de minifotbal sintetic situată accesibil pe Calea Buziașului nr. 9E, excelentă pentru meciuri 5v5 și 6v6."
+  },
+  {
+    "id": "venue-vasport",
+    "source": "curated",
+    "name": "Vasport Timișoara – Calea Șagului",
+    "neighborhood": "Calea Șagului",
+    "address": "Calea Șagului nr. 175, Timișoara",
+    "lat": 45.721945,
+    "lng": 21.191284,
+    "isFree": false,
+    "hourlyRate": 160,
+    "phone": "+40721358605",
+    "whatsapp": "40721358605",
+    "isPartner": false,
+    "bookingMode": "request",
+    "sports": [
+      "Fotbal Sintetic"
+    ],
+    "sportLabels": [
+      "Minifotbal Sintetic 5v5 & 6v6"
+    ],
+    "surface": "Teren minifotbal gazon sintetic cu nocturnă",
+    "hasLighting": true,
+    "lightingNote": "Iluminat nocturn pentru sesiunile de seară",
+    "hasParking": true,
+    "parkingNote": "Parcare facilă pe Calea Șagului nr. 175",
+    "hasLockerRooms": true,
+    "lockerNote": "Vestiare și grupuri sanitare disponibile",
+    "extraPerks": [
+      "Cerere rapidă rezervare",
+      "Acces direct Calea Șagului",
+      "Nocturnă"
+    ],
+    "description": "Bază sportivă de minifotbal pe Calea Șagului nr. 175, punct de întâlnire tradițional pentru jucătorii din sud-vestul Timișoarei."
+  },
+  {
+    "id": "venue-baza-autoturisme",
+    "source": "curated",
+    "name": "Baza Sportivă Autoturisme (Str. Recoltei)",
+    "neighborhood": "Freidorf",
+    "address": "Str. Recoltei nr. 4, Timișoara",
+    "lat": 45.731128,
+    "lng": 21.186412,
+    "isFree": false,
+    "hourlyRate": 150,
+    "phone": "+40744641257",
+    "whatsapp": "40744641257",
+    "isPartner": false,
+    "bookingMode": "request",
+    "sports": [
+      "Fotbal Sintetic",
+      "Tenis"
+    ],
+    "sportLabels": [
+      "Minifotbal Sintetic",
+      "Tenis cu piciorul & Tenis"
+    ],
+    "surface": "Terenuri sintetice outdoor și acoperite",
+    "hasLighting": true,
+    "lightingNote": "Nocturnă disponibilă la terenuri",
+    "hasParking": true,
+    "parkingNote": "Parcare gratuită pe Str. Recoltei nr. 4",
+    "hasLockerRooms": true,
+    "lockerNote": "Vestiare și terasă pentru după meci",
+    "extraPerks": [
+      "Cerere rapidă rezervare",
+      "Preț accesibil",
+      "Parcare"
+    ],
+    "description": "Baza Sportivă Autoturisme de pe Str. Recoltei nr. 4 oferă terenuri de minifotbal și mișcare într-o zonă liniștită, cu parcare proprie."
+  },
+  {
+    "id": "venue-tenis-club-as",
+    "source": "curated",
+    "name": "Tenis Club As Timișoara (Str. Hebe)",
+    "neighborhood": "Calea Martirilor / Lidia",
+    "address": "Str. Hebe nr. 24, Timișoara",
+    "lat": 45.733618,
+    "lng": 21.233945,
+    "isFree": false,
+    "hourlyRate": 80,
+    "phone": "+40256454716",
+    "isPartner": false,
+    "bookingMode": "request",
+    "sports": [
+      "Tenis"
+    ],
+    "sportLabels": [
+      "Tenis de câmp pe Zgură"
+    ],
+    "surface": "Terenuri de tenis pe zgură bine întreținute",
+    "hasLighting": true,
+    "lightingNote": "Iluminat pentru meciurile de după-amiază și seară",
+    "hasParking": true,
+    "parkingNote": "Parcare stradală pe Str. Hebe (zona Lidia / Martirilor)",
+    "hasLockerRooms": true,
+    "lockerNote": "Vestiare, dușuri și terasă de club",
+    "extraPerks": [
+      "Terenuri zgură",
+      "Rezervare telefonică & link confirmare",
+      "Zonă liniștită"
+    ],
+    "description": "Club de tenis situat în cartierul Lidia / Calea Martirilor (Str. Hebe), potrivit pentru meciuri de simplu și dublu pe zgură."
+  },
+  {
+    "id": "venue-premier-arena",
+    "source": "curated",
+    "name": "Premier Arena – Minifotbal Moșnița Nouă",
+    "neighborhood": "Buziașului / Ciarda Roșie",
+    "address": "Str. Inului, Moșnița Nouă (ieșirea Calea Buziașului)",
+    "lat": 45.724815,
+    "lng": 21.278412,
+    "isFree": false,
+    "hourlyRate": 170,
+    "phone": "+40740153943",
+    "whatsapp": "40740153943",
+    "isPartner": false,
+    "bookingMode": "request",
+    "sports": [
+      "Fotbal Sintetic"
+    ],
+    "sportLabels": [
+      "Minifotbal Sintetic 5v5 & 6v6"
+    ],
+    "surface": "Gazon sintetic modern cu nocturnă LED și balon iarna",
+    "hasLighting": true,
+    "lightingNote": "Nocturnă LED de competiție",
+    "hasParking": true,
+    "parkingNote": "Parcare generoasă în curtea Premier Arena (Str. Inului)",
+    "hasLockerRooms": true,
+    "lockerNote": "Vestiare moderne cu dușuri și zonă lounge",
+    "extraPerks": [
+      "Cerere rapidă rezervare",
+      "Gazon nou",
+      "Balon presostatic iarna"
+    ],
+    "description": "Complex modern de minifotbal pe Str. Inului (Moșnița Nouă / estul Timișoarei), dotat cu gazon sintetic excelent, nocturnă LED și vestiare premium."
+  },
+  {
+    "id": "venue-baza-neferprod",
+    "source": "curated",
+    "name": "Baza Sportivă Neferprod – Teren Fotbal Freidorf",
+    "neighborhood": "Freidorf",
+    "address": "Str. Polonă / Zona Freidorf, Timișoara",
+    "lat": 45.726924,
+    "lng": 21.174318,
+    "isFree": false,
+    "hourlyRate": 160,
+    "phone": "+40722308415",
+    "whatsapp": "40722308415",
+    "websiteUrl": "https://bazasportivaneferprod.ro",
+    "isPartner": false,
+    "bookingMode": "request",
+    "sports": [
+      "Fotbal Sintetic"
+    ],
+    "sportLabels": [
+      "Minifotbal Sintetic Outdoor & Balon"
+    ],
+    "surface": "Teren minifotbal gazon sintetic (acoperit în sezonul rece)",
+    "hasLighting": true,
+    "lightingNote": "Nocturnă completă pentru jocuri de seară",
+    "hasParking": true,
+    "parkingNote": "Parcare privată în incinta bazei din Freidorf",
+    "hasLockerRooms": true,
+    "lockerNote": "Vestiare încălzite, dușuri și terasă",
+    "extraPerks": [
+      "Cerere rapidă rezervare",
+      "Balon iarna",
+      "Parcare în incintă"
+    ],
+    "description": "Baza Sportivă Neferprod din Freidorf pune la dispoziție teren de minifotbal cu gazon sintetic, nocturnă și vestiare moderne."
   }
 ];
 
@@ -1504,6 +1788,10 @@ export const VERIFIED_TIMISOARA_VENUES: Venue[] = [
     "lng": 21.243308,
     "isFree": false,
     "hourlyRate": 95,
+    "phone": "+40731944227",
+    "whatsapp": "40731944227",
+    "isPartner": false,
+    "bookingMode": "request",
     "sports": [
       "Tenis",
       "Fotbal Sintetic"
@@ -1536,6 +1824,10 @@ export const VERIFIED_TIMISOARA_VENUES: Venue[] = [
     "lng": 21.252405,
     "isFree": false,
     "hourlyRate": 90,
+    "phone": "+40755092021",
+    "whatsapp": "40755092021",
+    "isPartner": false,
+    "bookingMode": "request",
     "sports": [
       "Tenis"
     ],
@@ -2416,6 +2708,282 @@ export const VERIFIED_TIMISOARA_VENUES: Venue[] = [
       "Gratis"
     ],
     "description": "Punctul preferat pentru antrenamente cu greutatea propriului corp (tracțiuni, flotări la paralele, muscle-ups) chiar în inima Complexului Studențesc."
+  },
+  {
+    "id": "venue-davia-sport",
+    "source": "curated",
+    "name": "Davia Sport – Fotbal Sintetic & Tenis",
+    "neighborhood": "Soarelui",
+    "address": "Bd. Dr. Iosif Bulbuca nr. 39, Timișoara",
+    "lat": 45.736842,
+    "lng": 21.245218,
+    "isFree": false,
+    "hourlyRate": 170,
+    "phone": "+40721322692",
+    "whatsapp": "40721322692",
+    "isPartner": false,
+    "bookingMode": "request",
+    "sports": [
+      "Fotbal Sintetic",
+      "Tenis"
+    ],
+    "sportLabels": [
+      "Minifotbal Sintetic 5v5 & 6v6",
+      "Tenis de câmp"
+    ],
+    "surface": "Gazon sintetic cu nocturnă (balon încălzit iarna)",
+    "hasLighting": true,
+    "lightingNote": "Nocturnă LED pe terenurile sintetice",
+    "hasParking": true,
+    "parkingNote": "Parcare proprie pe Bd. Dr. Iosif Bulbuca nr. 39",
+    "hasLockerRooms": true,
+    "lockerNote": "Vestiare încălzite, dușuri și terasă",
+    "extraPerks": [
+      "Cerere rapidă rezervare",
+      "Balon acoperit iarna",
+      "Parcare proprie"
+    ],
+    "description": "Bază sportivă populară pe Bd. Dr. Iosif Bulbuca nr. 39 (zona Soarelui / AEM), ideală pentru meciuri de minifotbal sintetic 5v5 și 6v6 seara după birou."
+  },
+  {
+    "id": "venue-roma-sport-giroc",
+    "source": "curated",
+    "name": "RoMa Sport Club Minifotbal – Giroc",
+    "neighborhood": "Giroc / Chișoda",
+    "address": "Str. Asociației, Giroc (lângă Calea Timișoarei)",
+    "lat": 45.712485,
+    "lng": 21.236892,
+    "isFree": false,
+    "hourlyRate": 160,
+    "phone": "+40721667809",
+    "whatsapp": "40721667809",
+    "isPartner": false,
+    "bookingMode": "request",
+    "sports": [
+      "Fotbal Sintetic"
+    ],
+    "sportLabels": [
+      "Minifotbal Sintetic 5v5 & 6v6"
+    ],
+    "surface": "Gazon sintetic de ultimă generație cu nocturnă",
+    "hasLighting": true,
+    "lightingNote": "Instalație nocturnă completă pentru meciuri de seară",
+    "hasParking": true,
+    "parkingNote": "Parcare gratuită chiar lângă teren pe Str. Asociației",
+    "hasLockerRooms": true,
+    "lockerNote": "Vestiare curate, dușuri și zonă de hidratare",
+    "extraPerks": [
+      "Cerere rapidă rezervare",
+      "Gazon sintetic îngrijit",
+      "Acces rapid din Calea Martirilor"
+    ],
+    "description": "Teren dedicat de minifotbal pe Str. Asociației în Giroc, foarte apreciat de găștile din sudul Timișoarei și Giroc pentru meciurile de seară."
+  },
+  {
+    "id": "venue-alborz-sport",
+    "source": "curated",
+    "name": "Baza Sportivă Alborz – Calea Buziașului",
+    "neighborhood": "Buziașului / Ciarda Roșie",
+    "address": "Calea Buziașului nr. 9E, Timișoara",
+    "lat": 45.738912,
+    "lng": 21.258634,
+    "isFree": false,
+    "hourlyRate": 160,
+    "phone": "+40745625622",
+    "whatsapp": "40745625622",
+    "isPartner": false,
+    "bookingMode": "request",
+    "sports": [
+      "Fotbal Sintetic"
+    ],
+    "sportLabels": [
+      "Fotbal Sintetic 5v5 & 6v6"
+    ],
+    "surface": "Gazon sintetic cu nocturnă și balon pe timp de iarnă",
+    "hasLighting": true,
+    "lightingNote": "Nocturnă puternică pe toată suprafața terenului",
+    "hasParking": true,
+    "parkingNote": "Locuri de parcare în incinta de pe Calea Buziașului 9E",
+    "hasLockerRooms": true,
+    "lockerNote": "Vestiare cu dușuri și zonă de așteptare",
+    "extraPerks": [
+      "Cerere rapidă rezervare",
+      "Nocturnă",
+      "Vestiare & dușuri"
+    ],
+    "description": "Bază de minifotbal sintetic situată accesibil pe Calea Buziașului nr. 9E, excelentă pentru meciuri 5v5 și 6v6."
+  },
+  {
+    "id": "venue-vasport",
+    "source": "curated",
+    "name": "Vasport Timișoara – Calea Șagului",
+    "neighborhood": "Calea Șagului",
+    "address": "Calea Șagului nr. 175, Timișoara",
+    "lat": 45.721945,
+    "lng": 21.191284,
+    "isFree": false,
+    "hourlyRate": 160,
+    "phone": "+40721358605",
+    "whatsapp": "40721358605",
+    "isPartner": false,
+    "bookingMode": "request",
+    "sports": [
+      "Fotbal Sintetic"
+    ],
+    "sportLabels": [
+      "Minifotbal Sintetic 5v5 & 6v6"
+    ],
+    "surface": "Teren minifotbal gazon sintetic cu nocturnă",
+    "hasLighting": true,
+    "lightingNote": "Iluminat nocturn pentru sesiunile de seară",
+    "hasParking": true,
+    "parkingNote": "Parcare facilă pe Calea Șagului nr. 175",
+    "hasLockerRooms": true,
+    "lockerNote": "Vestiare și grupuri sanitare disponibile",
+    "extraPerks": [
+      "Cerere rapidă rezervare",
+      "Acces direct Calea Șagului",
+      "Nocturnă"
+    ],
+    "description": "Bază sportivă de minifotbal pe Calea Șagului nr. 175, punct de întâlnire tradițional pentru jucătorii din sud-vestul Timișoarei."
+  },
+  {
+    "id": "venue-baza-autoturisme",
+    "source": "curated",
+    "name": "Baza Sportivă Autoturisme (Str. Recoltei)",
+    "neighborhood": "Freidorf",
+    "address": "Str. Recoltei nr. 4, Timișoara",
+    "lat": 45.731128,
+    "lng": 21.186412,
+    "isFree": false,
+    "hourlyRate": 150,
+    "phone": "+40744641257",
+    "whatsapp": "40744641257",
+    "isPartner": false,
+    "bookingMode": "request",
+    "sports": [
+      "Fotbal Sintetic",
+      "Tenis"
+    ],
+    "sportLabels": [
+      "Minifotbal Sintetic",
+      "Tenis cu piciorul & Tenis"
+    ],
+    "surface": "Terenuri sintetice outdoor și acoperite",
+    "hasLighting": true,
+    "lightingNote": "Nocturnă disponibilă la terenuri",
+    "hasParking": true,
+    "parkingNote": "Parcare gratuită pe Str. Recoltei nr. 4",
+    "hasLockerRooms": true,
+    "lockerNote": "Vestiare și terasă pentru după meci",
+    "extraPerks": [
+      "Cerere rapidă rezervare",
+      "Preț accesibil",
+      "Parcare"
+    ],
+    "description": "Baza Sportivă Autoturisme de pe Str. Recoltei nr. 4 oferă terenuri de minifotbal și mișcare într-o zonă liniștită, cu parcare proprie."
+  },
+  {
+    "id": "venue-tenis-club-as",
+    "source": "curated",
+    "name": "Tenis Club As Timișoara (Str. Hebe)",
+    "neighborhood": "Calea Martirilor / Lidia",
+    "address": "Str. Hebe nr. 24, Timișoara",
+    "lat": 45.733618,
+    "lng": 21.233945,
+    "isFree": false,
+    "hourlyRate": 80,
+    "phone": "+40256454716",
+    "isPartner": false,
+    "bookingMode": "request",
+    "sports": [
+      "Tenis"
+    ],
+    "sportLabels": [
+      "Tenis de câmp pe Zgură"
+    ],
+    "surface": "Terenuri de tenis pe zgură bine întreținute",
+    "hasLighting": true,
+    "lightingNote": "Iluminat pentru meciurile de după-amiază și seară",
+    "hasParking": true,
+    "parkingNote": "Parcare stradală pe Str. Hebe (zona Lidia / Martirilor)",
+    "hasLockerRooms": true,
+    "lockerNote": "Vestiare, dușuri și terasă de club",
+    "extraPerks": [
+      "Terenuri zgură",
+      "Rezervare telefonică & link confirmare",
+      "Zonă liniștită"
+    ],
+    "description": "Club de tenis situat în cartierul Lidia / Calea Martirilor (Str. Hebe), potrivit pentru meciuri de simplu și dublu pe zgură."
+  },
+  {
+    "id": "venue-premier-arena",
+    "source": "curated",
+    "name": "Premier Arena – Minifotbal Moșnița Nouă",
+    "neighborhood": "Buziașului / Ciarda Roșie",
+    "address": "Str. Inului, Moșnița Nouă (ieșirea Calea Buziașului)",
+    "lat": 45.724815,
+    "lng": 21.278412,
+    "isFree": false,
+    "hourlyRate": 170,
+    "phone": "+40740153943",
+    "whatsapp": "40740153943",
+    "isPartner": false,
+    "bookingMode": "request",
+    "sports": [
+      "Fotbal Sintetic"
+    ],
+    "sportLabels": [
+      "Minifotbal Sintetic 5v5 & 6v6"
+    ],
+    "surface": "Gazon sintetic modern cu nocturnă LED și balon iarna",
+    "hasLighting": true,
+    "lightingNote": "Nocturnă LED de competiție",
+    "hasParking": true,
+    "parkingNote": "Parcare generoasă în curtea Premier Arena (Str. Inului)",
+    "hasLockerRooms": true,
+    "lockerNote": "Vestiare moderne cu dușuri și zonă lounge",
+    "extraPerks": [
+      "Cerere rapidă rezervare",
+      "Gazon nou",
+      "Balon presostatic iarna"
+    ],
+    "description": "Complex modern de minifotbal pe Str. Inului (Moșnița Nouă / estul Timișoarei), dotat cu gazon sintetic excelent, nocturnă LED și vestiare premium."
+  },
+  {
+    "id": "venue-baza-neferprod",
+    "source": "curated",
+    "name": "Baza Sportivă Neferprod – Teren Fotbal Freidorf",
+    "neighborhood": "Freidorf",
+    "address": "Str. Polonă / Zona Freidorf, Timișoara",
+    "lat": 45.726924,
+    "lng": 21.174318,
+    "isFree": false,
+    "hourlyRate": 160,
+    "phone": "+40722308415",
+    "whatsapp": "40722308415",
+    "websiteUrl": "https://bazasportivaneferprod.ro",
+    "isPartner": false,
+    "bookingMode": "request",
+    "sports": [
+      "Fotbal Sintetic"
+    ],
+    "sportLabels": [
+      "Minifotbal Sintetic Outdoor & Balon"
+    ],
+    "surface": "Teren minifotbal gazon sintetic (acoperit în sezonul rece)",
+    "hasLighting": true,
+    "lightingNote": "Nocturnă completă pentru jocuri de seară",
+    "hasParking": true,
+    "parkingNote": "Parcare privată în incinta bazei din Freidorf",
+    "hasLockerRooms": true,
+    "lockerNote": "Vestiare încălzite, dușuri și terasă",
+    "extraPerks": [
+      "Cerere rapidă rezervare",
+      "Balon iarna",
+      "Parcare în incintă"
+    ],
+    "description": "Baza Sportivă Neferprod din Freidorf pune la dispoziție teren de minifotbal cu gazon sintetic, nocturnă și vestiare moderne."
   },
   {
     "id": "osm-node-11234166786",

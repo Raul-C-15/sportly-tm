@@ -567,3 +567,82 @@ create policy "Voters delete own match_kudos"
   on public.match_kudos for delete
   to authenticated
   using ((select auth.uid())::text = voter_id);
+
+
+-- ============================================================================
+-- 13. Rezervări Terenuri – Etapa 1 (Request-to-Book + Magic Link fără cont)
+-- ============================================================================
+create schema if not exists private;
+
+create table if not exists public.bookings (
+  id uuid primary key default gen_random_uuid(),
+  venue_id text not null,
+  venue_name text not null,
+  venue_address text not null default '',
+  match_id text references public.matches(id) on delete cascade,
+  organizer_id text not null,
+  sport text not null,
+  players_count integer not null default 10 check (players_count between 2 and 40),
+  start_time timestamptz not null,
+  end_time timestamptz not null,
+  status text not null default 'pending'
+    check (status in ('pending', 'confirmed', 'rejected', 'cancelled')),
+  source text not null default 'app'
+    check (source in ('app', 'phone_manual')),
+  proposed_note text,
+  responded_at timestamptz,
+  created_at timestamptz not null default now(),
+  constraint bookings_valid_interval check (end_time > start_time)
+);
+
+create unique index if not exists uniq_bookings_active_per_match
+  on public.bookings (match_id)
+  where match_id is not null and status in ('pending', 'confirmed');
+
+create index if not exists idx_bookings_match_id
+  on public.bookings (match_id)
+  where match_id is not null;
+
+create index if not exists idx_bookings_venue_start
+  on public.bookings (venue_id, start_time desc);
+
+create index if not exists idx_bookings_organizer_created
+  on public.bookings (organizer_id, created_at desc);
+
+revoke all on table public.bookings from public, anon, authenticated;
+grant select on table public.bookings to anon, authenticated;
+alter table public.bookings enable row level security;
+
+create policy "Public read non-demo bookings"
+  on public.bookings for select
+  to anon, authenticated
+  using (organizer_id not like 'user-%');
+
+do $$
+begin
+  alter publication supabase_realtime add table public.bookings;
+exception when duplicate_object then null;
+end $$;
+
+create table if not exists private.booking_secrets (
+  booking_id uuid primary key references public.bookings(id) on delete cascade,
+  organizer_phone text not null,
+  confirm_token text not null unique,
+  created_at timestamptz not null default now()
+);
+
+revoke all on table private.booking_secrets from public, anon, authenticated;
+alter table private.booking_secrets enable row level security;
+
+create policy "Deny direct client access to booking_secrets"
+  on private.booking_secrets for all
+  to anon, authenticated
+  using (false)
+  with check (false);
+
+-- RPC-uri SECURITY DEFINER (cu SET search_path = '' și REVOKE ALL FROM PUBLIC):
+-- 1. public.create_booking_request(...) -> TO authenticated
+-- 2. public.get_organizer_booking_secret(p_booking_id uuid) -> TO authenticated
+-- 3. public.cancel_booking_request(p_booking_id uuid) -> TO authenticated
+-- 4. public.get_booking_by_token(p_token text) -> TO anon, authenticated
+-- 5. public.respond_booking_by_token(p_token text, p_decision text, p_proposed_note text) -> TO anon, authenticated

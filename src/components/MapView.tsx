@@ -44,6 +44,12 @@ import {
   haversineMeters,
   isMatchPast,
 } from '../utils/sportConfig';
+import {
+  buildTelUrl,
+  buildWhatsAppBookingUrl,
+  formatRomanianPhoneDisplay,
+  hasVenueWhatsApp,
+} from '../utils/bookingHelpers';
 import { TimisoaraMap } from './TimisoaraMap';
 
 const SURFACE_PRESETS = [
@@ -97,6 +103,8 @@ export const MapView: React.FC = () => {
     startCreateMatchAtVenue,
     openMatchDetails,
     openPlayerProfile,
+    openBookingModal,
+    currentUser,
   } = useSportly();
 
   const [viewMode, setViewMode] = useState<'map' | 'list'>('map');
@@ -676,6 +684,13 @@ export const MapView: React.FC = () => {
                     {label}
                   </span>
                 ))}
+                {venue.bookingMode === 'request' && (
+                  <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                    {venue.isPartner
+                      ? 'Partener · Rezervare 1-click'
+                      : 'Cerere rezervare 1-click'}
+                  </span>
+                )}
               </div>
 
               <h3 className="text-lg font-bold text-zinc-900 dark:text-zinc-100 leading-snug">
@@ -1005,6 +1020,73 @@ export const MapView: React.FC = () => {
 
         {/* Action Buttons */}
         <div className="space-y-2 pt-4 mt-4 border-t border-zinc-100 dark:border-zinc-800">
+          {(venue.bookingMode === 'request' ||
+            venue.phone ||
+            venue.whatsapp) && (
+            <div className="rounded-xl bg-emerald-500/[0.07] dark:bg-emerald-500/10 border border-emerald-500/25 p-3 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold text-emerald-800 dark:text-emerald-300">
+                  {venue.isPartner
+                    ? 'Rezervare directă partener'
+                    : 'Trimite cerere rezervare către bază'}
+                </span>
+                {venue.phone && (
+                  <span className="text-[11px] font-semibold text-zinc-600 dark:text-zinc-300">
+                    {formatRomanianPhoneDisplay(venue.phone)}
+                  </span>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {venue.bookingMode === 'request' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileSheetOpen(false);
+                      openBookingModal(venue.id, null);
+                    }}
+                    className="min-h-[38px] px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs inline-flex items-center justify-center gap-1.5 transition-colors shadow-sm"
+                  >
+                    <CalendarCheck2 className="w-3.5 h-3.5" />
+                    <span>Rezervă terenul</span>
+                  </button>
+                )}
+
+                {hasVenueWhatsApp(venue) ? (
+                  <a
+                    href={
+                      buildWhatsAppBookingUrl({
+                        venue,
+                        sport: venue.sports[0] || 'Fotbal Sintetic',
+                        slotLabel: 'Seara aceasta / Mâine',
+                        playersCount:
+                          venue.sports.includes('Tenis') ||
+                          venue.sports.includes('Padel')
+                            ? 4
+                            : 10,
+                        organizerName: currentUser.name,
+                      }) || '#'
+                    }
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="min-h-[38px] px-3 py-1.5 rounded-xl bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 font-semibold text-xs inline-flex items-center justify-center gap-1.5 transition-colors"
+                  >
+                    <span>Trimite pe WhatsApp</span>
+                  </a>
+                ) : venue.phone ? (
+                  <a
+                    href={buildTelUrl(venue.phone) || '#'}
+                    className="min-h-[38px] px-3 py-1.5 rounded-xl bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 font-semibold text-xs inline-flex items-center justify-center gap-1.5 transition-colors"
+                  >
+                    <span>
+                      Sună la bază ({formatRomanianPhoneDisplay(venue.phone)})
+                    </span>
+                  </a>
+                ) : null}
+              </div>
+            </div>
+          )}
+
           {inListView && (
             <button
               type="button"

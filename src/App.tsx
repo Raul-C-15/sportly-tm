@@ -7,6 +7,7 @@ import { MatchDetailsModal } from './components/MatchDetailsModal';
 import { PlayerProfileModal } from './components/PlayerProfileModal';
 import { AuthModal } from './components/AuthModal';
 import { InstallPwaBanner } from './components/InstallPwaBanner';
+import { BookingRequestModal } from './components/BookingRequestModal';
 
 const MapView = lazy(() =>
   import('./components/MapView').then((m) => ({ default: m.MapView }))
@@ -22,6 +23,22 @@ const CreateMatchView = lazy(() =>
 const ProfileView = lazy(() =>
   import('./components/ProfileView').then((m) => ({ default: m.ProfileView }))
 );
+const BookingConfirmPage = lazy(() =>
+  import('./components/BookingConfirmPage').then((m) => ({
+    default: m.BookingConfirmPage,
+  }))
+);
+
+function getConfirmTokenFromPathname(): string | null {
+  try {
+    const match = window.location.pathname.match(
+      /^\/confirm\/([A-Za-z0-9_-]{12,128})\/?$/
+    );
+    return match ? decodeURIComponent(match[1]) : null;
+  } catch {
+    return null;
+  }
+}
 
 const SportlyAppShell: React.FC = () => {
   const { activeTab, setActiveTab } = useSportly();
@@ -102,12 +119,29 @@ const SportlyAppShell: React.FC = () => {
       {/* Global Layered Modals */}
       <MatchDetailsModal />
       <PlayerProfileModal />
+      <BookingRequestModal />
       <AuthModal />
     </div>
   );
 };
 
 export const App: React.FC = () => {
+  const confirmToken = getConfirmTokenFromPathname();
+
+  if (confirmToken) {
+    return (
+      <Suspense
+        fallback={
+          <div className="min-h-screen flex items-center justify-center bg-zinc-50 dark:bg-zinc-950 text-xs font-medium text-zinc-400">
+            Se încarcă pagina de confirmare...
+          </div>
+        }
+      >
+        <BookingConfirmPage token={confirmToken} />
+      </Suspense>
+    );
+  }
+
   return (
     <SportlyProvider>
       <SportlyAppShell />

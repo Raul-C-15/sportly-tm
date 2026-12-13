@@ -31,6 +31,10 @@ export type AvatarColor =
 
 export type ActiveTab = 'feed' | 'map' | 'players' | 'create' | 'profile';
 
+export type BookingMode = 'none' | 'request' | 'live';
+
+export type BookingStatus = 'pending' | 'confirmed' | 'rejected' | 'cancelled';
+
 export interface PlayerSportSkill {
   sport: SportCategory;
   customLabel?: string;
@@ -70,6 +74,7 @@ export interface AppNotification {
     | 'calendar'
     | 'invite'
     | 'reminder'
+    | 'booking'
     | 'system';
 }
 
@@ -104,9 +109,69 @@ export interface Venue {
   lockerNote: string;
   extraPerks?: string[];
   description: string;
+  phone?: string;
+  whatsapp?: string;
+  websiteUrl?: string;
+  isPartner?: boolean;
+  bookingMode?: BookingMode;
   isCustom?: boolean;
   source?: 'curated' | 'osm' | 'custom';
   osmId?: string;
+}
+
+export interface VenueBooking {
+  id: string;
+  venueId: string;
+  venueName: string;
+  venueAddress: string;
+  matchId?: string | null;
+  organizerId: string;
+  sport: SportCategory;
+  playersCount: number;
+  startTimeISO: string;
+  endTimeISO: string;
+  status: BookingStatus;
+  source: 'app' | 'phone_manual';
+  proposedNote?: string | null;
+  respondedAtISO?: string | null;
+  createdAtISO: string;
+  /** Stored only locally in organizer's session or fetched on-demand via get_organizer_booking_secret */
+  confirmToken?: string;
+  organizerPhone?: string;
+}
+
+export interface BookingTokenDetails {
+  found: boolean;
+  bookingId?: string;
+  venueId?: string;
+  venueName?: string;
+  venueAddress?: string;
+  matchId?: string | null;
+  matchTitle?: string | null;
+  sport?: SportCategory;
+  playersCount?: number;
+  totalSpots?: number;
+  startTimeISO?: string;
+  endTimeISO?: string;
+  status?: BookingStatus;
+  proposedNote?: string | null;
+  respondedAtISO?: string | null;
+  createdAtISO?: string;
+  organizerName?: string;
+  organizerPhone?: string;
+  isExpired?: boolean;
+  isReadonly?: boolean;
+}
+
+export interface CreateBookingRequestInput {
+  venueId: string;
+  matchId?: string | null;
+  sport: SportCategory;
+  playersCount: number;
+  dateISO: string;
+  time: string;
+  durationMinutes: number;
+  organizerPhone: string;
 }
 
 export interface MatchMessage {

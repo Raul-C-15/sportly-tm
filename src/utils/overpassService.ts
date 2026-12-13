@@ -4,15 +4,19 @@ import {
   haversineMeters,
 } from './sportConfig';
 
-export const ALL_VENUES_STORAGE_KEY = 'sportlytm_all_venues_v4';
+export const ALL_VENUES_STORAGE_KEY = 'sportlytm_all_venues_v5';
 
 const LEGACY_KEYS = [
   'sportlytm_state_v1',
   'sportlytm_state_v2',
   'sportlytm_state_v3',
+  'sportlytm_state_v4',
+  'sportlytm_state_v5',
+  'sportlytm_state_v6',
   'sportlytm_all_venues_v1',
   'sportlytm_all_venues_v2',
   'sportlytm_all_venues_v3',
+  'sportlytm_all_venues_v4',
   'sportlytm_osm_venues_v1',
 ];
 
