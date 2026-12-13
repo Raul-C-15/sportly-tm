@@ -640,9 +640,9 @@ create policy "Deny direct client access to booking_secrets"
   using (false)
   with check (false);
 
--- RPC-uri SECURITY DEFINER (cu SET search_path = '' și REVOKE ALL FROM PUBLIC):
--- 1. public.create_booking_request(...) -> TO authenticated
--- 2. public.get_organizer_booking_secret(p_booking_id uuid) -> TO authenticated
--- 3. public.cancel_booking_request(p_booking_id uuid) -> TO authenticated
--- 4. public.get_booking_by_token(p_token text) -> TO anon, authenticated
--- 5. public.respond_booking_by_token(p_token text, p_decision text, p_proposed_note text) -> TO anon, authenticated
+-- RPC-uri în public (SECURITY INVOKER) care deleagă către funcțiile SECURITY DEFINER din schema private:
+-- 1. public.create_booking_request(...) -> private.create_booking_request(...) [TO authenticated]
+-- 2. public.get_organizer_booking_secret(p_booking_id uuid) -> private.get_organizer_booking_secret(...) [TO authenticated]
+-- 3. public.cancel_booking_request(p_booking_id uuid) -> private.cancel_booking_request(...) [TO authenticated]
+-- 4. public.get_booking_by_token(p_token text) -> private.get_booking_by_token(...) [TO anon, authenticated]
+-- 5. public.respond_booking_by_token(p_token text, p_decision text, p_proposed_note text) -> private.respond_booking_by_token(...) [TO anon, authenticated]

@@ -12,30 +12,30 @@
 
 ## Key Features
 
-- **Open Matches Lobby (*Feed Meciuri Deschise*):**
+- **Open Matches Lobby (*Feed Meciuri Deschise & Meciuri Trecute*):**
   - Filter pickup games across **8 sports & activities** (*Fotbal Sintetic*, *Baschet*, *Padel*, *Tenis*, *Ping Pong*, *Alergat*, *Bicicletă*, *Volei & Fitness*), skill level (*Relaxat / Începător*, *Intermediar*, *Competitiv*), cost (*Gratis* vs. *Cu plată*), or live text search.
-  - Visual player slot progress bars, clickable initial-based avatar stacks, and friendly empty states with one-click filter reset.
+  - Auto-hides expired matches from the active lobby while archiving them in the **Meciuri trecute** tab, with **1-tap Reorganize Match** (automatically pre-filling the same weekday next week).
+  - **Post-Match Final Score & Fair-Play Kudos:** Participants can record the final match score and award **Fair-Play** votes (`match_kudos`) displayed on player profiles.
   - **Automatic Cost Split & Revolut Integration:** Dynamically computes and updates the per-player court fee as players join or leave, generates direct `revolut.me/@tag` payment links, copies exact per-player RON amounts, and lets participants mark **„Am achitat ✓”** live on the match roster.
   - **Interactive Sport Equipment Checklist:** Organizers and players can list needed gear (*Minge fotbal*, *Set veste*, *Mingi padel*, *Palete rezervă*, etc.) and claim items in real time (**„Aduc eu ✓”**).
-  - **Live Match Lobby Chat & Host Controls:** Built-in per-match chat with quick-reply presets, organizer edit/cancel match controls, and one-tap **WhatsApp / Deep-Link (`?match=...`)** invite sharing.
-  - **Near-Me Distance Sorting (*Lângă mine*):** Detects browser GPS (with automatic profile-neighborhood fallback) to display real distances (`m` / `km`) and sort matches and courts nearest-first.
-  - Instant one-tap **Join / Leave** (*Alătură-te* / *Înscris ✓ • Retrage-te*) workflow with toast notifications and full match details drawer.
+  - **Live Match Lobby Chat, Direct Invites & Host Controls:** Built-in per-match chat with quick-reply presets, direct **Invite to Match** notifications, organizer edit/cancel match controls, and one-tap **WhatsApp / Deep-Link (`?match=...`)** invite sharing.
+  - **Near-Me Distance Sorting (*Lângă mine*):** Detects browser GPS to display real distances (`m` / `km`) and sort matches and courts nearest-first.
+- **1-Click Court Booking Request (*Request-to-Book – Etapa 1*):**
+  - Organizers and players can generate a booking request (`public.bookings` + isolated `private.booking_secrets`) for Timișoara sports bases with a unique **magic link `/confirm/<token>`** requiring **no account or password** for the venue manager.
+  - Venue managers open `/confirm/<token>` on mobile to view the requested slot, sport, group size, and organizer phone (`tel:`), and tap **Confirmă rezervarea** or **Ocupat / Propune altă oră** (+ optional note).
+  - Once decided or after `start_time`, `/confirm/<token>` locks into **strict read-only mode** enforced at the Postgres RPC level, while match cards update in real time and Web Push notifications alert the organizer and enrolled players.
+  - Built-in contact differentiation: **WhatsApp (`wa.me/407...`)** for mobile numbers vs. **`tel:` direct call + link copy** for landline numbers (`0256...`).
 - **Interactive Timișoara Court Map & Directory (*Harta Terenurilor*):**
-  - Pre-loaded with **215+ satellite-verified sports locations across Timișoara** (combining 38 flagship sports bases, padel/tennis clubs, parks, and cycling trails with real OpenStreetMap court polygons) plus live **Overpass API** sync (*Reîncarcă din hartă*).
-  - **Smart Zone Clustering & Active Match Badges:** Automatically groups dense city-wide pins into zone clusters at low zoom (`zoom < 14`), highlights courts hosting active open matches, and expands into individual `32×32` (`[16, 16]`) pins on click or zoom.
-  - Switch between **Street Map** (*Hartă Stradală* — OpenStreetMap) and **Satellite View** (*Satelit* — Esri World Imagery) up to zoom level 20, or click **+ Adaugă teren nou** to drop a pin directly on any court and save it permanently.
-  - **Community-Confirmed Court Status (*Status teren comunitate*):** Players can verify and publish live field reports on any Timișoara court (net/hoop condition, floodlight hours, dry surface, evening crowd level) synced across all users.
-  - Zero-drift custom `32×32` circular `L.divIcon` pins (`iconAnchor: [16, 16]`) color-coded for **Free Public Courts** (Lime Green) and **Paid Rental Bases** (Dark Emerald Green).
+  - Pre-loaded with **220+ satellite-verified sports locations across Timișoara** (combining flagship sports bases, 10 pilot booking venues, padel/tennis clubs, parks, and cycling trails with real OpenStreetMap court polygons) plus live **Overpass API** sync (*Reîncarcă din hartă*).
+  - **Esri World Imagery Hybrid Satellite Map & Smart Clustering:** Groups dense city-wide pins into zone clusters at low zoom (`zoom < 14`), highlights courts hosting active open matches, and lets users drop a pin to add new community courts (`custom_venues`).
+  - **Community-Confirmed Court Status (*Status teren comunitate*):** Players can verify and publish live field reports on any Timișoara court (`venue_reports`) synced across all users.
 - **Create a Match (*Creează un Meci*):**
-  - Visual sport selector, quick title suggestions, Timișoara venue selector (with automatic *Gratis* / *Cu plată* detection + custom neighborhood venue creator), date/time pickers, player capacity steppers, and a live per-person cost preview.
-  - Full client-side validation with clear inline Romanian feedback.
-- **Rich Player Profiles (*Profilul Meu & Profiluri Jucători*):**
-  - Editable personal profile with customizable initial-based avatar colors, Timișoara neighborhood, bio, per-sport skill badges, availability preferences, and *Meciurile mele* tracker.
-  - Click any player's avatar or row on a match card to inspect their public player preview modal before joining a game.
-- **Multi-User Real-Time Sync, Auth & Notifications:**
-  - Dual-engine persistence: **Supabase Cloud** (`@supabase/supabase-js` + PostgreSQL RLS + Realtime subscriptions via `supabase/schema.sql`) when configured, plus instant **Cross-Tab Multi-User Sync** (`BroadcastChannel` + `localStorage`) out of the box with zero configuration required.
-  - Built-in **Auth & Account Switcher** (`AuthModal.tsx`): Email/Password, Magic Link, Google OAuth, new player registration, and instant per-tab player switching for multi-tab live testing.
-  - **Live Notification Bell & Calendar Export:** Real-time alerts when spots fill up, open up, or receive chat messages, plus one-click **Google Calendar** and **RFC-5545 `.ics`** downloads (with 45-minute reminders).
+  - Sport-filtered venue selector with interactive map picker, custom venue pin placement, quick title suggestions, date/time pickers, player capacity steppers, and live per-person cost preview.
+- **Players Directory & Rich Profiles (*Jucători & Profilul Meu*):**
+  - Dedicated **Jucători** directory (`PlayersView.tsx`), shareable `?player=<id>` profile links, real profile photo upload with client-side resize (`avatarUpload.ts` + Supabase Storage bucket `avatars`), Fair-Play badges, and direct match invites.
+- **Installable PWA, Real-Time Cloud Sync, Web Push & Dark Mode:**
+  - Installable **PWA** (`manifest.webmanifest`, `sw.js`, iOS/Android install banner) with **Light / Dark Mode** and route-level code-splitting (`React.lazy`).
+  - **Supabase Cloud** (`@supabase/supabase-js` + PostgreSQL RLS + Realtime + `push-notify` Edge Function + `pg_cron` automated pre-match reminders ~90 min before kickoff), plus offline/local fallback.
 
 ---
 
